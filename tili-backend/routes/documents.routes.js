@@ -7,7 +7,8 @@ const {
   downloadDocument,
   updateDocument,
   deleteDocument,
-  getProjectDocuments
+  getProjectDocuments,
+  generateDocumentSummary
 } = require('../controllers/documentController');
 const { protect } = require('../middleware/auth');
 const upload = require('../middleware/upload');
@@ -20,13 +21,6 @@ const upload = require('../middleware/upload');
 router.get('/', protect, getAllDocuments);
 
 /**
- * @route   GET /api/documents/:id
- * @desc    Récupérer un document par ID
- * @access  Private
- */
-router.get('/:id', protect, getDocumentById);
-
-/**
  * @route   POST /api/documents
  * @desc    Upload un document
  * @access  Private
@@ -34,11 +28,32 @@ router.get('/:id', protect, getDocumentById);
 router.post('/', protect, upload.single('file'), uploadDocument);
 
 /**
+ * @route   GET /api/documents/project/:projectId
+ * @desc    Récupérer tous les documents d'un projet
+ * @access  Private
+ */
+router.get('/project/:projectId', protect, getProjectDocuments);
+
+/**
  * @route   GET /api/documents/:id/download
  * @desc    Télécharger un document
  * @access  Private
  */
 router.get('/:id/download', protect, downloadDocument);
+
+/**
+ * @route   POST /api/documents/:id/generate-summary
+ * @desc    Générer ou regénérer le résumé AI pour un document
+ * @access  Private
+ */
+router.post('/:id/generate-summary', protect, generateDocumentSummary);
+
+/**
+ * @route   GET /api/documents/:id
+ * @desc    Récupérer un document par ID
+ * @access  Private
+ */
+router.get('/:id', protect, getDocumentById);
 
 /**
  * @route   PUT /api/documents/:id
@@ -54,12 +69,5 @@ router.put('/:id', protect, updateDocument);
  * @query   permanent=true (optionnel pour suppression physique)
  */
 router.delete('/:id', protect, deleteDocument);
-
-/**
- * @route   GET /api/documents/project/:projectId
- * @desc    Récupérer tous les documents d'un projet
- * @access  Private
- */
-router.get('/project/:projectId', protect, getProjectDocuments);
 
 module.exports = router;

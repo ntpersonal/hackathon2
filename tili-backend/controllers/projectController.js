@@ -397,7 +397,7 @@ const updateProject = async (req, res) => {
 };
 
 /**
- * @desc    Supprimer un projet (soft delete)
+ * @desc    Supprimer un projet
  * @route   DELETE /api/projects/:id
  * @access  Private (Admin ou Lead)
  */
@@ -415,8 +415,11 @@ const deleteProject = async (req, res) => {
       });
     }
 
-    // Vérifier les permissions (Admin ou Lead du projet)
+    // Vérifier les permissions (Admin, project_manager qui a créé le projet, ou Lead du projet)
     const isAdmin = req.user.role === 'admin';
+    const isProjectManager = req.user.role === 'project_manager' &&
+      (project.chefProjet === req.user.id || project.createdBy === req.user.id);
+
     const memberRole = await ProjectMember.findOne({
       where: {
         projectId: id,
@@ -426,25 +429,40 @@ const deleteProject = async (req, res) => {
 
     const isLead = memberRole && memberRole.role === 'lead';
 
-    if (!isAdmin && !isLead) {
+    if (!isAdmin && !isProjectManager && !isLead) {
       return res.status(403).json({
         success: false,
         message: 'Non autorisé à supprimer ce projet'
       });
     }
 
-    // Soft delete : changer le statut à 'cancelled'
-    project.status = 'cancelled';
-    await project.save();
+    const projectName = project.name;
+    const projectId = project.id;
+
+    // Delete related records first (to avoid foreign key constraints)
+    // Delete project members
+    await ProjectMember.destroy({ where: { projectId: id } });
+
+    // Delete related tasks
+    await Task.destroy({ where: { projectId: id } });
+
+    // Delete related documents
+    await Document.destroy({ where: { projectId: id } });
+
+    // Delete related meetings
+    await Meeting.destroy({ where: { projectId: id } });
+
+    // Actually delete the project from database
+    await project.destroy();
 
     // Logger l'action
     await Log.createLog({
       action: 'DELETE_PROJECT',
-      description: `Projet annulé (supprimé): ${project.name}`,
+      description: `Projet supprimé définitivement: ${projectName}`,
       entityType: 'project',
-      entityId: project.id,
-      oldValue: { status: 'active' },
-      newValue: { status: 'cancelled' },
+      entityId: projectId,
+      oldValue: { name: projectName },
+      newValue: null,
       performedBy: req.user.id,
       ipAddress: req.ip,
       userAgent: req.get('user-agent')
@@ -452,7 +470,7 @@ const deleteProject = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: 'Projet supprimé (annulé) avec succès'
+      message: 'Projet supprimé définitivement avec succès'
     });
 
   } catch (error) {
