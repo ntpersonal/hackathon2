@@ -54,12 +54,14 @@ const getAllMeetings = async (req, res) => {
         {
           model: User,
           as: 'creator',
-          attributes: ['id', 'firstName', 'lastName', 'email']
+          attributes: ['id', 'firstName', 'lastName', 'email'],
+          required: false
         },
         {
           model: Project,
           as: 'project',
-          attributes: ['id', 'name', 'status']
+          attributes: ['id', 'name', 'status'],
+          required: false
         }
       ]
     });
@@ -70,12 +72,19 @@ const getAllMeetings = async (req, res) => {
         const meetingData = meeting.toJSON();
 
         // Récupérer les informations complètes des attendees
-        if (meetingData.attendees && meetingData.attendees.length > 0) {
-          const attendeesInfo = await User.findAll({
-            where: { id: { [Op.in]: meetingData.attendees } },
-            attributes: ['id', 'firstName', 'lastName', 'email']
-          });
-          meetingData.attendeesInfo = attendeesInfo;
+        // Handle attendees that might be null, undefined, or not an array
+        const attendeesList = Array.isArray(meetingData.attendees) ? meetingData.attendees : [];
+        if (attendeesList.length > 0) {
+          try {
+            const attendeesInfo = await User.findAll({
+              where: { id: { [Op.in]: attendeesList } },
+              attributes: ['id', 'firstName', 'lastName', 'email']
+            });
+            meetingData.attendeesInfo = attendeesInfo;
+          } catch (err) {
+            console.error('Error fetching attendees info:', err);
+            meetingData.attendeesInfo = [];
+          }
         } else {
           meetingData.attendeesInfo = [];
         }
@@ -100,9 +109,11 @@ const getAllMeetings = async (req, res) => {
 
   } catch (error) {
     console.error('Erreur lors de la récupération des réunions:', error);
+    console.error('Error stack:', error.stack);
     res.status(500).json({
       success: false,
-      message: 'Erreur lors de la récupération des réunions'
+      message: 'Erreur lors de la récupération des réunions',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
     });
   }
 };
@@ -557,4 +568,3 @@ module.exports = {
   deleteMeeting,
   getMeetingDocuments
 };
-
