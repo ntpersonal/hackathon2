@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect, useCallback } from 'react';
 
 import Box from '@mui/material/Box';
@@ -55,6 +56,7 @@ interface DashboardStats {
 
 export function ChefProjetDashboardView() {
   const { token } = useAuth();
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats>({
     projects: { total: 0, active: 0, completed: 0, onHold: 0, cancelled: 0 },
@@ -100,13 +102,13 @@ export function ChefProjetDashboardView() {
       const now = new Date();
       const taskStats = {
         total: tasks.length,
-        todo: tasks.filter((t: any) => t.status === 'todo' || t.status === 'pending').length,
-        inProgress: tasks.filter((t: any) => t.status === 'in_progress' || t.status === 'in progress').length,
-        completed: tasks.filter((t: any) => t.status === 'completed' || t.status === 'done').length,
-        overdue: tasks.filter((t: any) => {
-          if (t.status === 'completed' || t.status === 'done') return false;
-          if (!t.dueDate) return false;
-          return new Date(t.dueDate) < now;
+        todo: tasks.filter((task: any) => task.status === 'todo' || task.status === 'pending').length,
+        inProgress: tasks.filter((task: any) => task.status === 'in_progress' || task.status === 'in progress').length,
+        completed: tasks.filter((task: any) => task.status === 'completed' || task.status === 'done').length,
+        overdue: tasks.filter((task: any) => {
+          if (task.status === 'completed' || task.status === 'done') return false;
+          if (!task.dueDate) return false;
+          return new Date(task.dueDate) < now;
         }).length,
       };
 
@@ -215,14 +217,14 @@ export function ChefProjetDashboardView() {
   return (
     <>
       <Typography variant="h4" sx={{ mb: { xs: 3, md: 5 } }}>
-        Welcome back! 👋
+        {t('common.welcomeBack')} 👋
       </Typography>
 
       {/* Summary Cards */}
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <AnalyticsWidgetSummary
-            title="Total Projects"
+            title={t('common.totalProjects')}
             percent={stats.projects.active > 0 ? 12.5 : 0}
             total={stats.projects.total}
             icon={<img alt="icon" src="/assets/icons/glass/ic-glass-bag.svg" />}
@@ -235,7 +237,7 @@ export function ChefProjetDashboardView() {
 
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <AnalyticsWidgetSummary
-            title="Team Members"
+            title={t('common.teamMembers')}
             percent={stats.team.pendingInvitations > 0 ? 5.2 : 0}
             total={stats.team.totalMembers}
             color="secondary"
@@ -249,7 +251,7 @@ export function ChefProjetDashboardView() {
 
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <AnalyticsWidgetSummary
-            title="Active Tasks"
+            title={t('common.activeTasks')}
             percent={stats.tasks.overdue > 0 ? -2.4 : 8.1}
             total={stats.tasks.todo + stats.tasks.inProgress}
             color="warning"
@@ -263,7 +265,7 @@ export function ChefProjetDashboardView() {
 
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <AnalyticsWidgetSummary
-            title="Upcoming Meetings"
+            title={t('common.upcomingMeetings')}
             percent={stats.meetings.today > 0 ? 15.3 : 0}
             total={stats.meetings.upcoming}
             color="info"
@@ -278,12 +280,12 @@ export function ChefProjetDashboardView() {
         {/* Project Progress Card */}
         <Grid size={{ xs: 12, md: 6, lg: 4 }}>
           <Card sx={{ p: 3, height: '100%' }}>
-            <CardHeader title="Project Progress" sx={{ p: 0, mb: 3 }} />
+            <CardHeader title={t('common.projectProgress')} sx={{ p: 0, mb: 3 }} />
             <Stack spacing={3}>
               <Box>
                 <Stack direction="row" justifyContent="space-between" sx={{ mb: 1 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Overall Completion
+                    {t('common.overallCompletion')}
                   </Typography>
                   <Typography variant="body2" fontWeight="bold">
                     {projectCompletionRate}%
@@ -299,7 +301,7 @@ export function ChefProjetDashboardView() {
               <Box>
                 <Stack direction="row" justifyContent="space-between" sx={{ mb: 1 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Task Completion
+                    {t('common.taskCompletion')}
                   </Typography>
                   <Typography variant="body2" fontWeight="bold">
                     {taskCompletionRate}%
@@ -330,9 +332,9 @@ export function ChefProjetDashboardView() {
                     <Iconify icon="solar:cart-3-bold" width={24} />
                   </Box>
                   <Box sx={{ flexGrow: 1 }}>
-                    <Typography variant="subtitle2">Active Projects</Typography>
+                    <Typography variant="subtitle2">{t('common.activeProjects')}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                      {stats.projects.active} projects in progress
+                      {stats.projects.active} {t('common.projectsInProgress')}
                     </Typography>
                   </Box>
                   <Typography variant="h6" color="primary.main">
@@ -356,9 +358,9 @@ export function ChefProjetDashboardView() {
                     <Iconify icon="solar:bell-bing-bold-duotone" width={24} />
                   </Box>
                   <Box sx={{ flexGrow: 1 }}>
-                    <Typography variant="subtitle2">Overdue Tasks</Typography>
+                    <Typography variant="subtitle2">{t('common.overdueTasks')}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Tasks past due date
+                      {t('common.tasksPastDueDate')}
                     </Typography>
                   </Box>
                   <Typography variant="h6" color="warning.main">
@@ -373,8 +375,8 @@ export function ChefProjetDashboardView() {
         {/* Task Distribution Pie Chart */}
         <Grid size={{ xs: 12, md: 6, lg: 4 }}>
           <AnalyticsCurrentVisits
-            title="Task Distribution"
-            subheader={`${stats.tasks.total} total tasks`}
+            title={t('common.taskDistribution')}
+            subheader={`${stats.tasks.total} ${t('common.totalTasks')}`}
             chart={{
               series: [
                 { label: 'To Do', value: stats.tasks.todo },
@@ -390,13 +392,13 @@ export function ChefProjetDashboardView() {
         {/* Recent Activity Timeline */}
         <Grid size={{ xs: 12, md: 6, lg: 4 }}>
           <AnalyticsOrderTimeline
-            title="Recent Activity"
-            subheader="Latest updates"
+            title={t('common.recentActivity')}
+            subheader={t('common.latestUpdates')}
             list={
               stats.recentActivities.length > 0
                 ? stats.recentActivities
                 : [
-                    { id: '1', type: 'order1', title: 'No recent activity', time: null },
+                    { id: '1', type: 'order1', title: t('common.noRecentActivity'), time: null },
                   ]
             }
             sx={{ height: '100%' }}
@@ -406,7 +408,7 @@ export function ChefProjetDashboardView() {
         {/* Quick Stats Cards */}
         <Grid size={{ xs: 12, md: 6 }}>
           <Card sx={{ p: 3 }}>
-            <CardHeader title="Team Overview" sx={{ p: 0, mb: 3 }} />
+            <CardHeader title={t('common.teamOverview')} sx={{ p: 0, mb: 3 }} />
             <Grid container spacing={2}>
               <Grid size={{ xs: 6 }}>
                 <Box
@@ -422,7 +424,7 @@ export function ChefProjetDashboardView() {
                     {stats.team.totalMembers}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Team Members
+                    {t('common.teamMembers')}
                   </Typography>
                 </Box>
               </Grid>
@@ -440,7 +442,7 @@ export function ChefProjetDashboardView() {
                     {stats.team.pendingInvitations}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Pending Invites
+                    {t('common.pendingInvites')}
                   </Typography>
                 </Box>
               </Grid>
@@ -458,7 +460,7 @@ export function ChefProjetDashboardView() {
                     {stats.meetings.today}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Meetings Today
+                    {t('common.meetingsToday')}
                   </Typography>
                 </Box>
               </Grid>
@@ -476,7 +478,7 @@ export function ChefProjetDashboardView() {
                     {stats.tasks.completed}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    Tasks Done
+                    {t('common.tasksDone')}
                   </Typography>
                 </Box>
               </Grid>
@@ -487,8 +489,8 @@ export function ChefProjetDashboardView() {
         {/* Project Status Distribution */}
         <Grid size={{ xs: 12, md: 6 }}>
           <AnalyticsCurrentVisits
-            title="Project Status"
-            subheader={`${stats.projects.total} total projects`}
+            title={t('common.projectStatus')}
+            subheader={`${stats.projects.total} ${t('common.totalProjects')}`}
             chart={{
               series: [
                 { label: 'Active', value: stats.projects.active },

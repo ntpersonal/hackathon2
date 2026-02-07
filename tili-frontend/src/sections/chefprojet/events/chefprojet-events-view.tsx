@@ -43,6 +43,7 @@ const mockEvents: Event[] = [
 export function ChefProjetEventsView() {
   const [events, setEvents] = useState<Event[]>(mockEvents);
   const [openDialog, setOpenDialog] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<Event | null>(null);
   const [formData, setFormData] = useState({
     title: '',
     date: '',
@@ -51,15 +52,47 @@ export function ChefProjetEventsView() {
     type: 'meeting' as Event['type'],
   });
 
-  const handleAddEvent = () => {
-    const newEvent: Event = {
-      id: Date.now(),
-      ...formData,
-      status: 'upcoming',
-    };
-    setEvents([...events, newEvent]);
+  const handleOpenDialog = (event?: Event) => {
+    if (event) {
+      setEditingEvent(event);
+      setFormData({
+        title: event.title,
+        date: event.date,
+        time: event.time,
+        location: event.location,
+        type: event.type,
+      });
+    } else {
+      setEditingEvent(null);
+      setFormData({ title: '', date: '', time: '', location: '', type: 'meeting' });
+    }
+    setOpenDialog(true);
+  };
+
+  const handleCloseDialog = () => {
     setOpenDialog(false);
+    setEditingEvent(null);
     setFormData({ title: '', date: '', time: '', location: '', type: 'meeting' });
+  };
+
+  const handleSaveEvent = () => {
+    if (editingEvent) {
+      // Update existing event
+      setEvents(events.map((e) => 
+        e.id === editingEvent.id 
+          ? { ...e, ...formData }
+          : e
+      ));
+    } else {
+      // Add new event
+      const newEvent: Event = {
+        id: Date.now(),
+        ...formData,
+        status: 'upcoming',
+      };
+      setEvents([...events, newEvent]);
+    }
+    handleCloseDialog();
   };
 
   const handleDeleteEvent = (id: number) => {
@@ -85,7 +118,7 @@ export function ChefProjetEventsView() {
           variant="contained"
           color="inherit"
           startIcon={<Iconify icon="mingcute:add-line" />}
-          onClick={() => setOpenDialog(true)}
+          onClick={() => handleOpenDialog()}
         >
           New Event
         </Button>
@@ -120,6 +153,9 @@ export function ChefProjetEventsView() {
                       />
                     </TableCell>
                     <TableCell align="right">
+                      <IconButton onClick={() => handleOpenDialog(event)}>
+                        <Iconify icon="solar:pen-bold" />
+                      </IconButton>
                       <IconButton color="error" onClick={() => handleDeleteEvent(event.id)}>
                         <Iconify icon="solar:trash-bin-trash-bold" />
                       </IconButton>
@@ -132,8 +168,8 @@ export function ChefProjetEventsView() {
         </Scrollbar>
       </Card>
 
-      <Dialog open={openDialog} onClose={() => setOpenDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Create New Event</DialogTitle>
+      <Dialog open={openDialog} onClose={handleCloseDialog} maxWidth="sm" fullWidth>
+        <DialogTitle>{editingEvent ? 'Edit Event' : 'Create New Event'}</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2 }}>
             <TextField
@@ -179,9 +215,9 @@ export function ChefProjetEventsView() {
           </Box>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenDialog(false)}>Cancel</Button>
-          <Button onClick={handleAddEvent} variant="contained">
-            Create Event
+          <Button onClick={handleCloseDialog}>Cancel</Button>
+          <Button onClick={handleSaveEvent} variant="contained">
+            {editingEvent ? 'Update Event' : 'Create Event'}
           </Button>
         </DialogActions>
       </Dialog>

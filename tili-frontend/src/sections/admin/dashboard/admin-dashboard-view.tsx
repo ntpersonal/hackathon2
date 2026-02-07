@@ -1,3 +1,5 @@
+import { useTranslation } from 'react-i18next';
+
 import Grid from '@mui/material/Grid';
 import Typography from '@mui/material/Typography';
 
@@ -6,16 +8,18 @@ import { AnalyticsWidgetSummary } from 'src/sections/overview/analytics-widget-s
 // ----------------------------------------------------------------------
 
 export function AdminDashboardView() {
+  const { t } = useTranslation();
+
   return (
     <>
       <Typography variant="h4" sx={{ mb: 5 }}>
-        Admin Dashboard
+        {t('dashboard.adminDashboard')}
       </Typography>
 
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <AnalyticsWidgetSummary
-            title="Total Users"
+            title={t('dashboard.totalUsers')}
             percent={2.6}
             total={18}
             icon={<img alt="icon" src="/assets/icons/glass/ic-glass-users.svg" />}
@@ -28,7 +32,7 @@ export function AdminDashboardView() {
 
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <AnalyticsWidgetSummary
-            title="Active Projects"
+            title={t('dashboard.activeProjects')}
             percent={-0.1}
             total={8}
             color="secondary"
@@ -42,7 +46,7 @@ export function AdminDashboardView() {
 
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <AnalyticsWidgetSummary
-            title="Total Meetings"
+            title={t('dashboard.totalMeetings')}
             percent={2.8}
             total={24}
             color="warning"
@@ -56,7 +60,7 @@ export function AdminDashboardView() {
 
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <AnalyticsWidgetSummary
-            title="Documents"
+            title={t('dashboard.documents')}
             percent={3.6}
             total={42}
             color="error"

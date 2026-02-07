@@ -23,15 +23,48 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true
     },
     type: {
-      type: DataTypes.ENUM('report', 'admin_doc', 'meeting_minutes', 'project_doc', 'research', 'other'),
+      type: DataTypes.ENUM('rapport', 'compte_rendu_reunion', 'document_administratif', 'projet', 'recherche', 'autre'),
       allowNull: false,
-      defaultValue: 'other',
+      defaultValue: 'autre',
       validate: {
         isIn: {
-          args: [['report', 'admin_doc', 'meeting_minutes', 'project_doc', 'research', 'other']],
-          msg: 'Le type doit être report, admin_doc, meeting_minutes, project_doc, research ou other'
+          args: [['rapport', 'compte_rendu_reunion', 'document_administratif', 'projet', 'recherche', 'autre']],
+          msg: 'Le type doit être rapport, compte_rendu_reunion, document_administratif, projet, recherche ou autre'
         }
       }
+    },
+    version: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 1,
+      validate: {
+        min: {
+          args: [1],
+          msg: 'La version doit être au moins 1'
+        }
+      }
+    },
+    parentDocumentId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: {
+        model: 'documents',
+        key: 'id'
+      },
+      onDelete: 'SET NULL',
+      comment: 'ID du document parent pour le versioning'
+    },
+    tags: {
+      type: DataTypes.JSON,
+      allowNull: true,
+      defaultValue: [],
+      comment: 'Tags pour faciliter la recherche et le classement'
+    },
+    accessLevel: {
+      type: DataTypes.ENUM('public', 'team', 'project', 'restricted'),
+      allowNull: false,
+      defaultValue: 'project',
+      comment: 'Niveau d\'accès au document'
     },
     filePath: {
       type: DataTypes.STRING(500),
@@ -105,6 +138,15 @@ module.exports = (sequelize, DataTypes) => {
       },
       {
         fields: ['isArchived']
+      },
+      {
+        fields: ['parentDocumentId']
+      },
+      {
+        fields: ['version']
+      },
+      {
+        fields: ['accessLevel']
       }
     ]
   });
@@ -229,6 +271,141 @@ module.exports = (sequelize, DataTypes) => {
       ]
     });
     return result[0]?.dataValues?.totalSize || 0;
+  };
+
+  /**
+   * Obtenir l'historique des versions d'un document
+   * @param {number} documentId
+   * @returns {Promise<Document[]>}
+   */
+  Document.getVersionHistory = async function(documentId) {
+    const document = await Document.findByPk(documentId);
+    if (!document) return [];
+
+    // Trouver le document racine
+    let rootDocumentId = document.parentDocumentId || documentId;
+    
+    // Récupérer toutes les versions
+    return await Document.findAll({
+      where: {
+        [sequelize.Op.or]: [
+          { id: rootDocumentId },
+          { parentDocumentId: rootDocumentId }
+        ]
+      },
+      order: [['version', 'DESC']],
+      include: [
+        {
+          model: sequelize.models.User,
+          as: 'uploader',
+          attributes: ['id', 'firstName', 'lastName', 'email']
+        }
+      ]
+    });
+  };
+
+  /**
+   * Créer une nouvelle version d'un document
+   * @param {number} documentId
+   * @param {Object} newDocumentData
+   * @returns {Promise<Document>}
+   */
+  Document.createNewVersion = async function(documentId, newDocumentData) {
+    const originalDocument = await Document.findByPk(documentId);
+    if (!originalDocument) {
+      throw new Error('Document original non trouvé');
+    }
+
+    // Déterminer le document parent
+    const parentId = originalDocument.parentDocumentId || originalDocument.id;
+    
+    // Trouver la version la plus récente
+    const latestVersion = await Document.findOne({
+      where: {
+        [sequelize.Op.or]: [
+          { id: parentId },
+          { parentDocumentId: parentId }
+        ]
+      },
+      order: [['version', 'DESC']]
+    });
+
+    const newVersion = latestVersion ? latestVersion.version + 1 : 2;
+
+    // Créer la nouvelle version
+    return await Document.create({
+      ...newDocumentData,
+      parentDocumentId: parentId,
+      version: newVersion,
+      title: originalDocument.title,
+      description: originalDocument.description,
+      type: originalDocument.type,
+      projectId: originalDocument.projectId,
+      meetingId: originalDocument.meetingId,
+      tags: originalDocument.tags,
+      accessLevel: originalDocument.accessLevel
+    });
+  };
+
+  /**
+   * Rechercher des documents par tags
+   * @param {Array<string>} tags
+   * @returns {Promise<Document[]>}
+   */
+  Document.searchByTags = async function(tags) {
+    if (!tags || tags.length === 0) return [];
+    
+    return await Document.findAll({
+      where: {
+        tags: {
+          [sequelize.Op.contains]: tags
+        },
+        isArchived: false
+      }
+    });
+  };
+
+  /**
+   * Vérifier si un utilisateur a accès à un document
+   * @param {number} userId
+   * @param {string} userRole
+   * @param {number} projectId
+   * @returns {Promise<boolean>}
+   */
+  Document.prototype.canUserAccess = async function(userId, userRole, projectId = null) {
+    // Admin a accès à tout
+    if (userRole === 'admin') return true;
+
+    // Document public accessible à tous
+    if (this.accessLevel === 'public') return true;
+
+    // Document uploadé par l'utilisateur
+    if (this.uploadedBy === userId) return true;
+
+    // Document de projet - vérifier si l'utilisateur est membre
+    if (this.accessLevel === 'project' && this.projectId) {
+      const ProjectMember = sequelize.models.ProjectMember;
+      const membership = await ProjectMember.findOne({
+        where: {
+          projectId: this.projectId,
+          userId: userId
+        }
+      });
+      return !!membership;
+    }
+
+    // Document d'équipe - vérifier si l'utilisateur est dans l'équipe
+    if (this.accessLevel === 'team') {
+      // À implémenter selon la logique d'équipe
+      return true;
+    }
+
+    // Document restreint - seulement le créateur et admin
+    if (this.accessLevel === 'restricted') {
+      return false;
+    }
+
+    return false;
   };
 
   return Document;

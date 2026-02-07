@@ -12,6 +12,7 @@ import Typography from '@mui/material/Typography';
 import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
 
 import { useTeam } from 'src/contexts';
+import { useAuth } from 'src/contexts';
 
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
@@ -29,6 +30,7 @@ export type WorkspacesPopoverProps = ButtonBaseProps & {
 
 export function WorkspacesPopover({ sx, ...other }: WorkspacesPopoverProps) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { teams, selectedTeam, setSelectedTeam, hasTeams, loading } = useTeam();
 
   const [openPopover, setOpenPopover] = useState<HTMLButtonElement | null>(null);
@@ -62,6 +64,11 @@ export function WorkspacesPopover({ sx, ...other }: WorkspacesPopoverProps) {
     <Label color={plan === 'Free' ? 'default' : 'info'}>{plan}</Label>
   );
 
+  // Hide workspace selector completely for admin users
+  if (user?.role === 'admin') {
+    return null;
+  }
+
   // If loading, show loading state
   if (loading) {
     return (
@@ -88,12 +95,11 @@ export function WorkspacesPopover({ sx, ...other }: WorkspacesPopoverProps) {
     );
   }
 
-  // If no teams, show create team prompt
+  // If no teams, hide create team button for admin and chef de projet
   if (!hasTeams) {
     return (
       <ButtonBase
         disableRipple
-        onClick={handleCreateTeam}
         sx={{
           pl: 2,
           py: 3,
@@ -103,24 +109,16 @@ export function WorkspacesPopover({ sx, ...other }: WorkspacesPopoverProps) {
           borderRadius: 1.5,
           textAlign: 'left',
           justifyContent: 'flex-start',
-          bgcolor: (theme) => varAlpha(theme.vars.palette.warning['mainChannel'], 0.16),
-          '&:hover': {
-            bgcolor: (theme) => varAlpha(theme.vars.palette.warning['mainChannel'], 0.24),
-          },
+          bgcolor: (theme) => varAlpha(theme.vars.palette.grey['500Channel'], 0.08),
           ...sx,
         }}
         {...other}
       >
-        <Iconify icon="mingcute:add-line" width={24} sx={{ color: 'warning.main' }} />
         <Box sx={{ flexGrow: 1 }}>
-          <Typography variant="body2" fontWeight="fontWeightSemiBold" color="warning.main">
-            Create Your Team
-          </Typography>
-          <Typography variant="caption" color="text.secondary">
-            Click to get started
+          <Typography variant="body2" color="text.secondary">
+            No teams available
           </Typography>
         </Box>
-        <Iconify width={16} icon="eva:arrow-ios-forward-fill" sx={{ color: 'warning.main' }} />
       </ButtonBase>
     );
   }

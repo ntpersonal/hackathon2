@@ -1,4 +1,4 @@
-const { Document, User, Project, Meeting, Log } = require('../models');
+const { Document, User, Project, Meeting, Log, ProjectMember } = require('../models');
 const { Op } = require('sequelize');
 const fs = require('fs');
 const path = require('path');
@@ -18,7 +18,7 @@ const uploadDocument = async (req, res) => {
       });
     }
 
-    const { title, description, type, projectId, meetingId } = req.body;
+    const { title, description, type, projectId, meetingId, tags, accessLevel } = req.body;
 
     // Validation des champs requis
     if (!title) {
@@ -41,6 +41,24 @@ const uploadDocument = async (req, res) => {
           message: 'Projet non trouvé'
         });
       }
+
+      // Vérifier les permissions : admin, chef de projet ou membre du projet
+      if (req.user.role !== 'admin') {
+        const membership = await ProjectMember.findOne({
+          where: {
+            projectId: projectId,
+            userId: req.user.id
+          }
+        });
+
+        if (!membership) {
+          fs.unlinkSync(req.file.path);
+          return res.status(403).json({
+            success: false,
+            message: 'Vous n\'avez pas accès à ce projet'
+          });
+        }
+      }
     }
 
     // Vérifier que la réunion existe si meetingId est fourni
@@ -56,18 +74,32 @@ const uploadDocument = async (req, res) => {
       }
     }
 
+    // Parser les tags si fournis
+    let parsedTags = [];
+    if (tags) {
+      try {
+        parsedTags = typeof tags === 'string' ? JSON.parse(tags) : tags;
+      } catch (e) {
+        parsedTags = [];
+      }
+    }
+
     // Créer le document
     const document = await Document.create({
       title,
       description: description || null,
-      type: type || 'other',
+      type: type || 'autre',
       filePath: req.file.path,
       fileSize: req.file.size,
       mimeType: req.file.mimetype,
       projectId: projectId || null,
       meetingId: meetingId || null,
       uploadedBy: req.user.id,
-      isArchived: false
+      isArchived: false,
+      version: 1,
+      parentDocumentId: null,
+      tags: parsedTags,
+      accessLevel: accessLevel || 'project'
     });
 
     // Logger l'action
@@ -597,6 +629,339 @@ const getProjectDocuments = async (req, res) => {
   }
 };
 
+/**
+ * @desc    Récupérer l'historique des versions d'un document
+ * @route   GET /api/documents/:id/versions
+ * @access  Private
+ */
+const getDocumentVersions = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const document = await Document.findByPk(id);
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: 'Document non trouvé'
+      });
+    }
+
+    // Vérifier les permissions d'accès
+    const hasAccess = await document.canUserAccess(req.user.id, req.user.role);
+    if (!hasAccess) {
+      return res.status(403).json({
+        success: false,
+        message: 'Accès refusé à ce document'
+      });
+    }
+
+    const versions = await Document.getVersionHistory(id);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        versions,
+        total: versions.length
+      }
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération des versions:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur lors de la récupération des versions du document'
+    });
+  }
+};
+
+/**
+ * @desc    Créer une nouvelle version d'un document
+ * @route   POST /api/documents/:id/versions
+ * @access  Private
+ */
+const createDocumentVersion = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: 'Aucun fichier n\'a été uploadé'
+      });
+    }
+
+    const originalDocument = await Document.findByPk(id);
+    if (!originalDocument) {
+      fs.unlinkSync(req.file.path);
+      return res.status(404).json({
+        success: false,
+        message: 'Document original non trouvé'
+      });
+    }
+
+    // Vérifier les permissions : admin, chef de projet ou créateur du document
+    const hasAccess = await originalDocument.canUserAccess(req.user.id, req.user.role);
+    if (!hasAccess && originalDocument.uploadedBy !== req.user.id && req.user.role !== 'admin') {
+      fs.unlinkSync(req.file.path);
+      return res.status(403).json({
+        success: false,
+        message: 'Vous n\'avez pas la permission de créer une nouvelle version'
+      });
+    }
+
+    // Créer la nouvelle version
+    const newVersion = await Document.createNewVersion(id, {
+      filePath: req.file.path,
+      fileSize: req.file.size,
+      mimeType: req.file.mimetype,
+      uploadedBy: req.user.id
+    });
+
+    // Logger l'action
+    await Log.create({
+      action: 'CREATE_DOCUMENT_VERSION',
+      description: `Nouvelle version créée pour: ${originalDocument.title}`,
+      entityType: 'document',
+      entityId: newVersion.id,
+      oldValue: { version: originalDocument.version },
+      newValue: { version: newVersion.version },
+      performedBy: req.user.id,
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+      timestamp: new Date()
+    });
+
+    // Récupérer la nouvelle version avec les relations
+    const createdVersion = await Document.findByPk(newVersion.id, {
+      include: [
+        {
+          model: User,
+          as: 'uploader',
+          attributes: ['id', 'firstName', 'lastName', 'email']
+        }
+      ]
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Nouvelle version créée avec succès',
+      data: { document: createdVersion }
+    });
+
+  } catch (error) {
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+    console.error('Erreur lors de la création de la version:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur lors de la création de la nouvelle version'
+    });
+  }
+};
+
+/**
+ * @desc    Rechercher des documents
+ * @route   GET /api/documents/search
+ * @access  Private
+ */
+const searchDocuments = async (req, res) => {
+  try {
+    const {
+      query,
+      type,
+      tags,
+      projectId,
+      startDate,
+      endDate,
+      uploadedBy,
+      page = 1,
+      limit = 10
+    } = req.query;
+
+    const where = { isArchived: false };
+
+    // Recherche par titre ou description
+    if (query) {
+      where[Op.or] = [
+        { title: { [Op.like]: `%${query}%` } },
+        { description: { [Op.like]: `%${query}%` } }
+      ];
+    }
+
+    // Filtrer par type
+    if (type) {
+      where.type = type;
+    }
+
+    // Filtrer par projet
+    if (projectId) {
+      where.projectId = projectId;
+    }
+
+    // Filtrer par uploadeur
+    if (uploadedBy) {
+      where.uploadedBy = uploadedBy;
+    }
+
+    // Filtrer par date
+    if (startDate || endDate) {
+      where.createdAt = {};
+      if (startDate) {
+        where.createdAt[Op.gte] = new Date(startDate);
+      }
+      if (endDate) {
+        where.createdAt[Op.lte] = new Date(endDate);
+      }
+    }
+
+    // Filtrer par tags
+    if (tags) {
+      const tagArray = typeof tags === 'string' ? JSON.parse(tags) : tags;
+      where.tags = { [Op.contains]: tagArray };
+    }
+
+    // Filtrer selon les permissions de l'utilisateur
+    if (req.user.role !== 'admin') {
+      where[Op.or] = [
+        { accessLevel: 'public' },
+        { uploadedBy: req.user.id },
+        {
+          accessLevel: 'project',
+          projectId: {
+            [Op.in]: await getUserProjectIds(req.user.id)
+          }
+        }
+      ];
+    }
+
+    const offset = (parseInt(page) - 1) * parseInt(limit);
+
+    const { count, rows: documents } = await Document.findAndCountAll({
+      where,
+      limit: parseInt(limit),
+      offset,
+      order: [['createdAt', 'DESC']],
+      include: [
+        {
+          model: User,
+          as: 'uploader',
+          attributes: ['id', 'firstName', 'lastName', 'email']
+        },
+        {
+          model: Project,
+          as: 'project',
+          attributes: ['id', 'name', 'status']
+        }
+      ]
+    });
+
+    const totalPages = Math.ceil(count / parseInt(limit));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        documents,
+        total: count,
+        page: parseInt(page),
+        totalPages,
+        limit: parseInt(limit)
+      }
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la recherche de documents:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur lors de la recherche de documents'
+    });
+  }
+};
+
+/**
+ * @desc    Récupérer les statistiques des documents
+ * @route   GET /api/documents/stats
+ * @access  Private (Admin ou Lead)
+ */
+const getDocumentStats = async (req, res) => {
+  try {
+    const { projectId } = req.query;
+
+    const where = { isArchived: false };
+    if (projectId) {
+      where.projectId = projectId;
+    }
+
+    // Vérifier les permissions
+    if (req.user.role !== 'admin' && projectId) {
+      const membership = await ProjectMember.findOne({
+        where: {
+          projectId: projectId,
+          userId: req.user.id
+        }
+      });
+
+      if (!membership) {
+        return res.status(403).json({
+          success: false,
+          message: 'Accès refusé'
+        });
+      }
+    }
+
+    const documents = await Document.findAll({ where });
+
+    const stats = {
+      total: documents.length,
+      byType: {
+        rapport: documents.filter(d => d.type === 'rapport').length,
+        compte_rendu_reunion: documents.filter(d => d.type === 'compte_rendu_reunion').length,
+        document_administratif: documents.filter(d => d.type === 'document_administratif').length,
+        projet: documents.filter(d => d.type === 'projet').length,
+        recherche: documents.filter(d => d.type === 'recherche').length,
+        autre: documents.filter(d => d.type === 'autre').length
+      },
+      byAccessLevel: {
+        public: documents.filter(d => d.accessLevel === 'public').length,
+        team: documents.filter(d => d.accessLevel === 'team').length,
+        project: documents.filter(d => d.accessLevel === 'project').length,
+        restricted: documents.filter(d => d.accessLevel === 'restricted').length
+      },
+      totalSize: documents.reduce((sum, d) => sum + (d.fileSize || 0), 0),
+      totalSizeMB: (documents.reduce((sum, d) => sum + (d.fileSize || 0), 0) / (1024 * 1024)).toFixed(2),
+      recentUploads: documents.filter(d => {
+        const uploadDate = new Date(d.createdAt);
+        const weekAgo = new Date();
+        weekAgo.setDate(weekAgo.getDate() - 7);
+        return uploadDate >= weekAgo;
+      }).length
+    };
+
+    res.status(200).json({
+      success: true,
+      data: { stats }
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la récupération des statistiques:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur lors de la récupération des statistiques'
+    });
+  }
+};
+
+/**
+ * Fonction utilitaire pour récupérer les IDs des projets d'un utilisateur
+ */
+async function getUserProjectIds(userId) {
+  const memberships = await ProjectMember.findAll({
+    where: { userId },
+    attributes: ['projectId']
+  });
+  return memberships.map(m => m.projectId);
+}
+
 module.exports = {
   uploadDocument,
   getAllDocuments,
@@ -604,5 +969,9 @@ module.exports = {
   downloadDocument,
   updateDocument,
   deleteDocument,
-  getProjectDocuments
+  getProjectDocuments,
+  getDocumentVersions,
+  createDocumentVersion,
+  searchDocuments,
+  getDocumentStats
 };

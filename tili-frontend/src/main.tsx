@@ -5,7 +5,7 @@ import { Outlet, RouterProvider, createBrowserRouter } from 'react-router';
 import App from './app';
 import { routesSection } from './routes/sections';
 import { ErrorBoundary } from './routes/components';
-import { AuthProvider, TeamProvider } from './contexts';
+import { AuthProvider, TeamProvider, NotificationProvider } from './contexts';
 
 // ----------------------------------------------------------------------
 
@@ -13,11 +13,13 @@ const router = createBrowserRouter([
   {
     Component: () => (
       <AuthProvider>
-        <TeamProvider>
-          <App>
-            <Outlet />
-          </App>
-        </TeamProvider>
+        <NotificationProvider>
+          <TeamProvider>
+            <App>
+              <Outlet />
+            </App>
+          </TeamProvider>
+        </NotificationProvider>
       </AuthProvider>
     ),
     errorElement: <ErrorBoundary />,

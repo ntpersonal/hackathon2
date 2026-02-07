@@ -7,10 +7,28 @@ const {
   downloadDocument,
   updateDocument,
   deleteDocument,
-  getProjectDocuments
+  getProjectDocuments,
+  getDocumentVersions,
+  createDocumentVersion,
+  searchDocuments,
+  getDocumentStats
 } = require('../controllers/documentController');
-const { protect } = require('../middleware/auth');
+const { protect, authorize } = require('../middleware/auth');
 const upload = require('../middleware/upload');
+
+/**
+ * @route   GET /api/documents/search
+ * @desc    Rechercher des documents
+ * @access  Private
+ */
+router.get('/search', protect, searchDocuments);
+
+/**
+ * @route   GET /api/documents/stats
+ * @desc    Récupérer les statistiques des documents
+ * @access  Private (Admin ou Lead)
+ */
+router.get('/stats', protect, authorize('admin', 'lead'), getDocumentStats);
 
 /**
  * @route   GET /api/documents
@@ -20,6 +38,13 @@ const upload = require('../middleware/upload');
 router.get('/', protect, getAllDocuments);
 
 /**
+ * @route   GET /api/documents/project/:projectId
+ * @desc    Récupérer tous les documents d'un projet
+ * @access  Private
+ */
+router.get('/project/:projectId', protect, getProjectDocuments);
+
+/**
  * @route   GET /api/documents/:id
  * @desc    Récupérer un document par ID
  * @access  Private
@@ -27,11 +52,25 @@ router.get('/', protect, getAllDocuments);
 router.get('/:id', protect, getDocumentById);
 
 /**
+ * @route   GET /api/documents/:id/versions
+ * @desc    Récupérer l'historique des versions d'un document
+ * @access  Private
+ */
+router.get('/:id/versions', protect, getDocumentVersions);
+
+/**
  * @route   POST /api/documents
  * @desc    Upload un document
  * @access  Private
  */
 router.post('/', protect, upload.single('file'), uploadDocument);
+
+/**
+ * @route   POST /api/documents/:id/versions
+ * @desc    Créer une nouvelle version d'un document
+ * @access  Private
+ */
+router.post('/:id/versions', protect, upload.single('file'), createDocumentVersion);
 
 /**
  * @route   GET /api/documents/:id/download
@@ -54,12 +93,5 @@ router.put('/:id', protect, updateDocument);
  * @query   permanent=true (optionnel pour suppression physique)
  */
 router.delete('/:id', protect, deleteDocument);
-
-/**
- * @route   GET /api/documents/project/:projectId
- * @desc    Récupérer tous les documents d'un projet
- * @access  Private
- */
-router.get('/project/:projectId', protect, getProjectDocuments);
 
 module.exports = router;

@@ -68,6 +68,8 @@ app.use('/api/documents', require('./routes/documents.routes'));
 app.use('/api/meetings', require('./routes/meetings.routes'));
 app.use('/api/comments', require('./routes/comments.routes'));
 app.use('/api/teams', require('./routes/teams.routes'));
+app.use('/api/notifications', require('./routes/notifications.routes'));
+app.use('/api/events', require('./routes/events.routes'));
 // app.use('/api/dashboard', require('./routes/dashboard.routes'));
 
 // ============================================

@@ -1,5 +1,6 @@
-const { Task, Project, User, Log, Team } = require('../models');
+const { Task, Project, User, Log, Team, ProjectMember } = require('../models');
 const { Op } = require('sequelize');
+const { notifyTaskAssigned, notifyProjectNewTask, notifyTaskUpdated } = require('../utils/notificationHelper');
 
 /**
  * @desc    Récupérer toutes les tâches
@@ -269,6 +270,24 @@ const createTask = async (req, res) => {
       ]
     });
 
+    // Send notifications
+    // 1. Notify assigned user if task is assigned
+    if (assignedTo) {
+      await notifyTaskAssigned(createdTask, assignedTo, req.user.id);
+    }
+
+    // 2. Notify project members about new task
+    if (projectId) {
+      const projectMembers = await ProjectMember.findAll({
+        where: { projectId },
+        attributes: ['userId']
+      });
+      
+      if (projectMembers.length > 0) {
+        await notifyProjectNewTask(createdTask, projectMembers, req.user.id);
+      }
+    }
+
     res.status(201).json({
       success: true,
       message: 'Tâche créée avec succès',
@@ -302,13 +321,76 @@ const updateTask = async (req, res) => {
     } = req.body;
 
     // Récupérer la tâche existante
-    const task = await Task.findByPk(id);
+    const task = await Task.findByPk(id, {
+      include: [
+        {
+          model: Project,
+          as: 'project',
+          attributes: ['id', 'name', 'createdBy']
+        }
+      ]
+    });
 
     if (!task) {
       return res.status(404).json({
         success: false,
         message: 'Tâche non trouvée'
       });
+    }
+
+    // Permission checks for status changes
+    if (status !== undefined && status !== task.status) {
+      const isAdmin = req.user.role === 'admin';
+      const isChefProjet = req.user.role === 'project_manager' || (task.project && task.project.createdBy === req.user.id);
+      const isAssignedUser = task.assignedTo === req.user.id;
+
+      // Admin can do anything
+      if (!isAdmin) {
+        // Chef de Projet can only change from review to completed or review to in_progress
+        if (isChefProjet) {
+          const allowedTransitions = [
+            { from: 'review', to: 'completed' },
+            { from: 'review', to: 'in_progress' }
+          ];
+          
+          const isAllowed = allowedTransitions.some(
+            t => t.from === task.status && t.to === status
+          );
+
+          if (!isAllowed) {
+            return res.status(403).json({
+              success: false,
+              message: 'Le chef de projet peut seulement changer le statut depuis "review" vers "completed" ou "in_progress"'
+            });
+          }
+        }
+        // Assigned user (membre) can only change their own tasks
+        else if (isAssignedUser) {
+          const allowedTransitions = [
+            { from: 'not_started', to: 'in_progress' },
+            { from: 'in_progress', to: 'review' },
+            { from: 'in_progress', to: 'not_started' }
+          ];
+          
+          const isAllowed = allowedTransitions.some(
+            t => t.from === task.status && t.to === status
+          );
+
+          if (!isAllowed) {
+            return res.status(403).json({
+              success: false,
+              message: 'Vous pouvez seulement changer le statut de vos tâches: "not_started" → "in_progress" → "review"'
+            });
+          }
+        }
+        // Other users cannot change status
+        else {
+          return res.status(403).json({
+            success: false,
+            message: 'Vous n\'avez pas la permission de modifier cette tâche'
+          });
+        }
+      }
     }
 
     // Sauvegarder les anciennes valeurs pour le log
@@ -385,6 +467,17 @@ const updateTask = async (req, res) => {
         }
       ]
     });
+
+    // Send notification if assignedTo changed
+    if (assignedTo !== undefined && assignedTo !== oldValue.assignedTo) {
+      if (assignedTo) {
+        await notifyTaskAssigned(updatedTask, assignedTo, req.user.id);
+      }
+      // Also notify old assignee if task was reassigned
+      if (oldValue.assignedTo && oldValue.assignedTo !== assignedTo) {
+        await notifyTaskUpdated(updatedTask, oldValue.assignedTo, req.user.id);
+      }
+    }
 
     res.status(200).json({
       success: true,
@@ -510,6 +603,7 @@ const getProjectTasks = async (req, res) => {
       total: tasks.length,
       notStarted: tasks.filter(t => t.status === 'not_started').length,
       inProgress: tasks.filter(t => t.status === 'in_progress').length,
+      review: tasks.filter(t => t.status === 'review').length,
       completed: tasks.filter(t => t.status === 'completed').length,
       blocked: tasks.filter(t => t.status === 'blocked').length
     };
@@ -589,6 +683,7 @@ const getUserTasks = async (req, res) => {
       total: tasks.length,
       notStarted: tasks.filter(t => t.status === 'not_started').length,
       inProgress: tasks.filter(t => t.status === 'in_progress').length,
+      review: tasks.filter(t => t.status === 'review').length,
       completed: tasks.filter(t => t.status === 'completed').length,
       blocked: tasks.filter(t => t.status === 'blocked').length,
       overdue: tasks.filter(t => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== 'completed').length
@@ -635,7 +730,7 @@ const updateTaskStatus = async (req, res) => {
     }
 
     // Valider que le statut est valide
-    const validStatuses = ['not_started', 'in_progress', 'completed', 'blocked'];
+    const validStatuses = ['not_started', 'in_progress', 'review', 'completed', 'blocked'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({
         success: false,
@@ -815,6 +910,11 @@ const assignTask = async (req, res) => {
         }
       ]
     });
+
+    // Send notification if task was assigned
+    if (assignedTo && assignedTo !== oldAssignedTo) {
+      await notifyTaskAssigned(updatedTask, assignedTo, req.user.id);
+    }
 
     res.status(200).json({
       success: true,

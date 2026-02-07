@@ -1,0 +1,577 @@
+{
+  "info": {
+    "name": "TILI - Gestion Documentaire",
+    "description": "Collection Postman pour tester la gestion documentaire améliorée",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "documentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "projectId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Upload Document - Rapport",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": ""
+            },
+            {
+              "key": "title",
+              "value": "Rapport d'activité Q1 2024",
+              "type": "text"
+            },
+            {
+              "key": "description",
+              "value": "Rapport trimestriel d'activité pour le premier trimestre 2024",
+              "type": "text"
+            },
+            {
+              "key": "type",
+              "value": "rapport",
+              "type": "text"
+            },
+            {
+              "key": "projectId",
+              "value": "{{projectId}}",
+              "type": "text"
+            },
+            {
+              "key": "tags",
+              "value": "[\"Q1\", \"2024\", \"activité\", \"rapport\"]",
+              "type": "text"
+            },
+            {
+              "key": "accessLevel",
+              "value": "project",
+              "type": "text"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents"]
+        }
+      }
+    },
+    {
+      "name": "2. Upload Document - Compte Rendu Réunion",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": ""
+            },
+            {
+              "key": "title",
+              "value": "CR Réunion Hebdo - 07/02/2024",
+              "type": "text"
+            },
+            {
+              "key": "description",
+              "value": "Compte rendu de la réunion hebdomadaire d'équipe",
+              "type": "text"
+            },
+            {
+              "key": "type",
+              "value": "compte_rendu_reunion",
+              "type": "text"
+            },
+            {
+              "key": "projectId",
+              "value": "{{projectId}}",
+              "type": "text"
+            },
+            {
+              "key": "tags",
+              "value": "[\"réunion\", \"hebdo\", \"équipe\"]",
+              "type": "text"
+            },
+            {
+              "key": "accessLevel",
+              "value": "project",
+              "type": "text"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents"]
+        }
+      }
+    },
+    {
+      "name": "3. Upload Document - Document Administratif",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": ""
+            },
+            {
+              "key": "title",
+              "value": "Convention de partenariat 2024",
+              "type": "text"
+            },
+            {
+              "key": "description",
+              "value": "Convention officielle de partenariat",
+              "type": "text"
+            },
+            {
+              "key": "type",
+              "value": "document_administratif",
+              "type": "text"
+            },
+            {
+              "key": "tags",
+              "value": "[\"convention\", \"partenariat\", \"2024\", \"officiel\"]",
+              "type": "text"
+            },
+            {
+              "key": "accessLevel",
+              "value": "restricted",
+              "type": "text"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents"]
+        }
+      }
+    },
+    {
+      "name": "4. Liste Tous les Documents",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents?page=1&limit=10&sortBy=createdAt&order=DESC",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents"],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "10"
+            },
+            {
+              "key": "sortBy",
+              "value": "createdAt"
+            },
+            {
+              "key": "order",
+              "value": "DESC"
+            },
+            {
+              "key": "type",
+              "value": "rapport",
+              "disabled": true
+            },
+            {
+              "key": "isArchived",
+              "value": "false",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5. Rechercher Documents",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents/search?query=rapport&type=rapport&tags=[\"2024\"]",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "search"],
+          "query": [
+            {
+              "key": "query",
+              "value": "rapport"
+            },
+            {
+              "key": "type",
+              "value": "rapport"
+            },
+            {
+              "key": "tags",
+              "value": "[\"2024\"]"
+            },
+            {
+              "key": "projectId",
+              "value": "{{projectId}}",
+              "disabled": true
+            },
+            {
+              "key": "startDate",
+              "value": "2024-01-01",
+              "disabled": true
+            },
+            {
+              "key": "endDate",
+              "value": "2024-12-31",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6. Détails d'un Document",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "{{documentId}}"]
+        }
+      }
+    },
+    {
+      "name": "7. Historique des Versions",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/versions",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "{{documentId}}", "versions"]
+        }
+      }
+    },
+    {
+      "name": "8. Créer Nouvelle Version",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "file",
+              "type": "file",
+              "src": ""
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/versions",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "{{documentId}}", "versions"]
+        }
+      }
+    },
+    {
+      "name": "9. Télécharger Document",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}/download",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "{{documentId}}", "download"]
+        }
+      }
+    },
+    {
+      "name": "10. Modifier Métadonnées",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Nouveau titre du document\",\n  \"description\": \"Description mise à jour\",\n  \"type\": \"rapport\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "{{documentId}}"]
+        }
+      }
+    },
+    {
+      "name": "11. Documents d'un Projet",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents/project/{{projectId}}?isArchived=false",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "project", "{{projectId}}"],
+          "query": [
+            {
+              "key": "isArchived",
+              "value": "false"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "12. Statistiques Documents (Admin/Lead)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents/stats",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "stats"],
+          "query": [
+            {
+              "key": "projectId",
+              "value": "{{projectId}}",
+              "disabled": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "13. Archiver Document",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "{{documentId}}"]
+        }
+      }
+    },
+    {
+      "name": "14. Supprimer Définitivement (Admin)",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents/{{documentId}}?permanent=true",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents", "{{documentId}}"],
+          "query": [
+            {
+              "key": "permanent",
+              "value": "true"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "15. Filtrer par Type - Rapports",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents?type=rapport&isArchived=false",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents"],
+          "query": [
+            {
+              "key": "type",
+              "value": "rapport"
+            },
+            {
+              "key": "isArchived",
+              "value": "false"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "16. Filtrer par Type - Comptes Rendus",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents?type=compte_rendu_reunion&isArchived=false",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents"],
+          "query": [
+            {
+              "key": "type",
+              "value": "compte_rendu_reunion"
+            },
+            {
+              "key": "isArchived",
+              "value": "false"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "17. Filtrer par Type - Documents Administratifs",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/documents?type=document_administratif&isArchived=false",
+          "host": ["{{baseUrl}}"],
+          "path": ["documents"],
+          "query": [
+            {
+              "key": "type",
+              "value": "document_administratif"
+            },
+            {
+              "key": "isArchived",
+              "value": "false"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

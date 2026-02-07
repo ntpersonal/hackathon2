@@ -1,5 +1,6 @@
 const db = require('../models');
 const { Op } = require('sequelize');
+const { notifyTeamInvitation, notifyInvitationResponse } = require('../utils/notificationHelper');
 
 const Team = db.Team;
 const TeamMember = db.TeamMember;
@@ -406,6 +407,9 @@ exports.sendInvitation = async (req, res) => {
       ]
     });
 
+    // Send notification to invited user
+    await notifyTeamInvitation(createdInvitation, targetUserId, userId, team.name);
+
     res.status(201).json({
       success: true,
       message: 'Invitation sent successfully',
@@ -579,6 +583,26 @@ exports.respondToInvitation = async (req, res) => {
         role: invitation.role,
         joinedAt: new Date()
       });
+    }
+
+    // Get team and user info for notification
+    const team = await Team.findByPk(invitation.teamId, {
+      include: [{ model: User, as: 'manager', attributes: ['id'] }]
+    });
+    
+    const user = await User.findByPk(userId, {
+      attributes: ['firstName', 'lastName']
+    });
+
+    // Notify team manager about response
+    if (team && user) {
+      const userName = `${user.firstName} ${user.lastName}`;
+      await notifyInvitationResponse(
+        invitation,
+        team.managerId,
+        userName,
+        response === 'accepted'
+      );
     }
 
     res.json({

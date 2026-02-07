@@ -41,13 +41,13 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true
     },
     status: {
-      type: DataTypes.ENUM('not_started', 'in_progress', 'completed', 'blocked'),
+      type: DataTypes.ENUM('not_started', 'in_progress', 'review', 'completed', 'blocked'),
       allowNull: false,
       defaultValue: 'not_started',
       validate: {
         isIn: {
-          args: [['not_started', 'in_progress', 'completed', 'blocked']],
-          msg: 'Le statut doit être not_started, in_progress, completed ou blocked'
+          args: [['not_started', 'in_progress', 'review', 'completed', 'blocked']],
+          msg: 'Le statut doit être not_started, in_progress, review, completed ou blocked'
         }
       }
     },
@@ -228,15 +228,17 @@ module.exports = (sequelize, DataTypes) => {
   Task.countByStatus = async function() {
     const notStarted = await Task.count({ where: { status: 'not_started' } });
     const inProgress = await Task.count({ where: { status: 'in_progress' } });
+    const review = await Task.count({ where: { status: 'review' } });
     const completed = await Task.count({ where: { status: 'completed' } });
     const blocked = await Task.count({ where: { status: 'blocked' } });
 
     return {
       not_started: notStarted,
       in_progress: inProgress,
+      review,
       completed,
       blocked,
-      total: notStarted + inProgress + completed + blocked
+      total: notStarted + inProgress + review + completed + blocked
     };
   };
 

@@ -43,6 +43,8 @@ db.Log = require('./Log')(sequelize, Sequelize);
 db.Team = require('./Team')(sequelize, Sequelize);
 db.TeamMember = require('./TeamMember')(sequelize, Sequelize);
 db.TeamInvitation = require('./TeamInvitation')(sequelize, Sequelize);
+db.Notification = require('./Notification')(sequelize, Sequelize);
+db.Event = require('./Event')(sequelize, Sequelize);
 
 // ============================================
 // DÉFINITION DES ASSOCIATIONS
@@ -259,6 +261,28 @@ db.Log.belongsTo(db.User, {
   as: 'user'
 });
 
+// User → Notifications (receiver)
+db.User.hasMany(db.Notification, {
+  foreignKey: 'userId',
+  as: 'notifications'
+});
+
+db.Notification.belongsTo(db.User, {
+  foreignKey: 'userId',
+  as: 'user'
+});
+
+// User → Notifications (trigger)
+db.User.hasMany(db.Notification, {
+  foreignKey: 'triggeredBy',
+  as: 'triggeredNotifications'
+});
+
+db.Notification.belongsTo(db.User, {
+  foreignKey: 'triggeredBy',
+  as: 'triggeredByUser'
+});
+
 // ============================================
 // TEAM ASSOCIATIONS
 // ============================================
@@ -346,6 +370,45 @@ db.User.hasMany(db.TeamInvitation, {
 db.TeamInvitation.belongsTo(db.User, {
   foreignKey: 'invitedBy',
   as: 'inviter'
+});
+
+// ============================================
+// EVENT ASSOCIATIONS
+// ============================================
+
+// User → Events (creator)
+db.User.hasMany(db.Event, {
+  foreignKey: 'createdBy',
+  as: 'createdEvents'
+});
+
+db.Event.belongsTo(db.User, {
+  foreignKey: 'createdBy',
+  as: 'creator'
+});
+
+// Team → Events
+db.Team.hasMany(db.Event, {
+  foreignKey: 'teamId',
+  as: 'events',
+  onDelete: 'SET NULL'
+});
+
+db.Event.belongsTo(db.Team, {
+  foreignKey: 'teamId',
+  as: 'team'
+});
+
+// Project → Events
+db.Project.hasMany(db.Event, {
+  foreignKey: 'projectId',
+  as: 'events',
+  onDelete: 'SET NULL'
+});
+
+db.Event.belongsTo(db.Project, {
+  foreignKey: 'projectId',
+  as: 'project'
 });
 
 // ============================================

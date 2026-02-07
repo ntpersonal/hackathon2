@@ -1,9 +1,9 @@
 import 'src/global.css';
+import 'src/locales/i18n';
 
 import { useEffect } from 'react';
 
 import Fab from '@mui/material/Fab';
-import Link from '@mui/material/Link';
 
 import { usePathname } from 'src/routes/hooks';
 

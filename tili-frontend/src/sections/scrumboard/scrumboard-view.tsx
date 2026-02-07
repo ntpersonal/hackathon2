@@ -1,22 +1,23 @@
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect, useCallback } from 'react';
 
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Chip from '@mui/material/Chip';
 import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
-import Avatar from '@mui/material/Avatar';
 import Select from '@mui/material/Select';
 import Tooltip from '@mui/material/Tooltip';
 import MenuItem from '@mui/material/MenuItem';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
-import Typography from '@mui/material/Typography';
-import InputLabel from '@mui/material/InputLabel';
 import IconButton from '@mui/material/IconButton';
-import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import Typography from '@mui/material/Typography';
 import DialogTitle from '@mui/material/DialogTitle';
+import FormControl from '@mui/material/FormControl';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -24,6 +25,8 @@ import CircularProgress from '@mui/material/CircularProgress';
 import { useAuth } from 'src/contexts';
 
 import { Iconify } from 'src/components/iconify';
+
+// ----------------------------------------------------------------------
 
 // ----------------------------------------------------------------------
 
@@ -97,18 +100,20 @@ const columnToStatus: Record<string, string> = {
 
 export function ScrumboardView() {
   const { token, user } = useAuth();
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [columns, setColumns] = useState<Column[]>([
-    { id: 'todo', title: 'To Do', status: 'not_started', tasks: [] },
-    { id: 'in_progress', title: 'In Progress', status: 'in_progress', tasks: [] },
-    { id: 'review', title: 'Review', status: 'review', tasks: [] },
-    { id: 'done', title: 'Done', status: 'completed', tasks: [] },
+    { id: 'todo', title: t('tasks.toDo'), status: 'not_started', tasks: [] },
+    { id: 'in_progress', title: t('tasks.inProgress'), status: 'in_progress', tasks: [] },
+    { id: 'review', title: t('tasks.review'), status: 'review', tasks: [] },
+    { id: 'done', title: t('tasks.done'), status: 'completed', tasks: [] },
   ]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
   const [teams, setTeams] = useState<any[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
 
   // Dialog states
   const [openCreateDialog, setOpenCreateDialog] = useState(false);
@@ -155,7 +160,7 @@ export function ScrumboardView() {
   };
 
   // Fetch all tasks
-  const fetchTasks = useCallback(async (showRefreshing = false) => {
+  const fetchTasks = useCallback(async (showRefreshing = false, projectId?: string) => {
     if (!token) return;
 
     try {
@@ -165,13 +170,35 @@ export function ScrumboardView() {
         setLoading(true);
       }
 
-      const response = await fetch(`${API_URL}/tasks?limit=100`, {
+      const url = projectId 
+        ? `${API_URL}/tasks?limit=100&projectId=${projectId}`
+        : `${API_URL}/tasks?limit=100`;
+
+      const response = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
       if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        
+        // Handle authentication errors
+        if (response.status === 401 || response.status === 500) {
+          if (errorData.message?.includes('Token') || errorData.message?.includes('autorisé')) {
+            setSnackbar({ 
+              open: true, 
+              message: 'Session expirée. Veuillez vous reconnecter.', 
+              severity: 'error' 
+            });
+            // Optionally redirect to login after a delay
+            setTimeout(() => {
+              window.location.href = '/sign-in';
+            }, 2000);
+            return;
+          }
+        }
+        
         console.error(`HTTP error! status: ${response.status}`);
-        setSnackbar({ open: true, message: 'Failed to load tasks', severity: 'error' });
+        setSnackbar({ open: true, message: t('tasks.loadTasksError'), severity: 'error' });
         return;
       }
 
@@ -182,10 +209,10 @@ export function ScrumboardView() {
 
         // Organize tasks into columns
         const newColumns: Column[] = [
-          { id: 'todo', title: 'To Do', status: 'not_started', tasks: [] },
-          { id: 'in_progress', title: 'In Progress', status: 'in_progress', tasks: [] },
-          { id: 'review', title: 'Review', status: 'review', tasks: [] },
-          { id: 'done', title: 'Done', status: 'completed', tasks: [] },
+          { id: 'todo', title: t('tasks.toDo'), status: 'not_started', tasks: [] },
+          { id: 'in_progress', title: t('tasks.inProgress'), status: 'in_progress', tasks: [] },
+          { id: 'review', title: t('tasks.review'), status: 'review', tasks: [] },
+          { id: 'done', title: t('tasks.done'), status: 'completed', tasks: [] },
         ];
 
         tasks.forEach((task: Task) => {
@@ -201,12 +228,12 @@ export function ScrumboardView() {
       }
     } catch (error) {
       console.error('Error fetching tasks:', error);
-      setSnackbar({ open: true, message: 'Failed to load tasks', severity: 'error' });
+      setSnackbar({ open: true, message: t('tasks.loadTasksError'), severity: 'error' });
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [token]);
+  }, [token, t]);
 
   // Fetch team members for assignment
   const fetchTeamMembers = useCallback(async () => {
@@ -279,35 +306,35 @@ export function ScrumboardView() {
 
   // Manual refresh handler
   const handleRefresh = useCallback(() => {
-    fetchTasks(true);
-  }, [fetchTasks]);
+    fetchTasks(true, selectedProjectId || undefined);
+  }, [fetchTasks, selectedProjectId]);
 
   // Initial data fetch
   useEffect(() => {
-    fetchTasks();
+    fetchTasks(false, selectedProjectId || undefined);
     fetchTeamMembers();
     fetchProjects();
     fetchTeams();
-  }, [fetchTasks, fetchTeamMembers, fetchProjects, fetchTeams]);
+  }, [fetchTasks, fetchTeamMembers, fetchProjects, fetchTeams, selectedProjectId]);
 
   // Auto-refresh interval
   useEffect(() => {
     const interval = setInterval(() => {
-      fetchTasks(true);
+      fetchTasks(true, selectedProjectId || undefined);
     }, AUTO_REFRESH_INTERVAL);
 
     return () => clearInterval(interval);
-  }, [fetchTasks]);
+  }, [fetchTasks, selectedProjectId]);
 
   // Create new task
   const handleCreateTask = async () => {
     if (!newTask.taskName.trim()) {
-      setSnackbar({ open: true, message: 'Task name is required', severity: 'error' });
+      setSnackbar({ open: true, message: t('tasks.taskNameRequired'), severity: 'error' });
       return;
     }
 
     if (!newTask.projectId && !newTask.teamId) {
-      setSnackbar({ open: true, message: 'Please select a project or team', severity: 'error' });
+      setSnackbar({ open: true, message: t('tasks.selectProjectOrTeam'), severity: 'error' });
       return;
     }
 
@@ -333,7 +360,7 @@ export function ScrumboardView() {
       const data = await response.json();
 
       if (data.success) {
-        setSnackbar({ open: true, message: 'Task created successfully!', severity: 'success' });
+        setSnackbar({ open: true, message: t('tasks.taskCreatedSuccess'), severity: 'success' });
         setOpenCreateDialog(false);
         setNewTask({
           taskName: '',
@@ -346,11 +373,11 @@ export function ScrumboardView() {
         });
         fetchTasks();
       } else {
-        setSnackbar({ open: true, message: data.message || 'Failed to create task', severity: 'error' });
+        setSnackbar({ open: true, message: data.message || t('tasks.taskCreatedError'), severity: 'error' });
       }
     } catch (error) {
       console.error('Error creating task:', error);
-      setSnackbar({ open: true, message: 'Error creating task', severity: 'error' });
+      setSnackbar({ open: true, message: t('tasks.taskCreatedError'), severity: 'error' });
     } finally {
       setIsCreating(false);
     }
@@ -362,10 +389,10 @@ export function ScrumboardView() {
       setSnackbar({
         open: true,
         message: isChefProjet
-          ? 'Cannot move this task'
+          ? t('tasks.cannotMoveTask')
           : toColumnId === 'done'
-            ? 'Only the project manager can mark tasks as done'
-            : 'You can only move tasks assigned to you',
+            ? t('tasks.onlyPMCanMarkDone')
+            : t('tasks.canOnlyMoveAssignedTasks'),
         severity: 'warning',
       });
       return;
@@ -385,12 +412,32 @@ export function ScrumboardView() {
 
       const data = await response.json();
 
+      if (!response.ok) {
+        // Handle authentication errors
+        if (response.status === 401 || response.status === 403 || response.status === 500) {
+          if (data.message?.includes('Token') || data.message?.includes('autorisé')) {
+            setSnackbar({ 
+              open: true, 
+              message: 'Session expirée. Veuillez vous reconnecter.', 
+              severity: 'error' 
+            });
+            setTimeout(() => {
+              window.location.href = '/sign-in';
+            }, 2000);
+            return;
+          }
+          // Handle permission errors
+          setSnackbar({ open: true, message: data.message || t('tasks.taskMovedError'), severity: 'error' });
+          return;
+        }
+      }
+
       if (data.success) {
         // Update local state
         setColumns((prevColumns) => {
           const newColumns = prevColumns.map((col) => ({
             ...col,
-            tasks: col.tasks.filter((t) => t.id !== task.id),
+            tasks: col.tasks.filter((taskItem) => taskItem.id !== task.id),
           }));
 
           const targetColumn = newColumns.find((col) => col.id === toColumnId);
@@ -401,13 +448,13 @@ export function ScrumboardView() {
           return newColumns;
         });
 
-        setSnackbar({ open: true, message: 'Task moved successfully!', severity: 'success' });
+        setSnackbar({ open: true, message: t('tasks.taskMovedSuccess'), severity: 'success' });
       } else {
-        setSnackbar({ open: true, message: data.message || 'Failed to move task', severity: 'error' });
+        setSnackbar({ open: true, message: data.message || t('tasks.taskMovedError'), severity: 'error' });
       }
     } catch (error) {
       console.error('Error moving task:', error);
-      setSnackbar({ open: true, message: 'Error moving task', severity: 'error' });
+      setSnackbar({ open: true, message: t('tasks.taskMovedError'), severity: 'error' });
     }
   };
 
@@ -464,22 +511,39 @@ export function ScrumboardView() {
     <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
         <Box>
-          <Typography variant="h4">Scrumboard</Typography>
+          <Typography variant="h4">{t('nav.scrumboard')}</Typography>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
             <Typography variant="body2" color="text.secondary">
               {isChefProjet
-                ? 'You can manage all tasks and move them between columns'
-                : 'You can move your assigned tasks (except marking as done)'}
+                ? t('tasks.manageAllTasks')
+                : t('tasks.moveYourTasks')}
             </Typography>
             {lastUpdated && (
               <Typography variant="caption" color="text.disabled">
-                • Last updated: {lastUpdated.toLocaleTimeString()}
+                • {t('tasks.lastUpdated')}: {lastUpdated.toLocaleTimeString()}
               </Typography>
             )}
           </Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Tooltip title="Refresh tasks">
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+          {/* Project Filter */}
+          <FormControl sx={{ minWidth: 200 }} size="small">
+            <InputLabel>{t('tasks.filterByProject')}</InputLabel>
+            <Select
+              value={selectedProjectId}
+              label={t('tasks.filterByProject')}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
+            >
+              <MenuItem value="">{t('tasks.allProjects')}</MenuItem>
+              {projects.map((project) => (
+                <MenuItem key={project.id} value={project.id}>
+                  {project.name}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          
+          <Tooltip title={t('tasks.refreshTasks')}>
             <IconButton
               onClick={handleRefresh}
               disabled={refreshing}
@@ -494,16 +558,6 @@ export function ScrumboardView() {
               <Iconify icon="solar:restart-bold" width={24} />
             </IconButton>
           </Tooltip>
-          {isChefProjet && (
-            <Button
-              variant="contained"
-              color="inherit"
-              startIcon={<Iconify icon="mingcute:add-line" />}
-              onClick={() => setOpenCreateDialog(true)}
-            >
-              Add Task
-            </Button>
-          )}
         </Box>
       </Box>
 
@@ -512,7 +566,7 @@ export function ScrumboardView() {
         <Box sx={{ display: 'flex', justifyContent: 'center', mb: 1 }}>
           <Chip
             icon={<CircularProgress size={14} />}
-            label="Refreshing..."
+            label={t('tasks.refreshing')}
             size="small"
             variant="outlined"
           />
@@ -584,7 +638,7 @@ export function ScrumboardView() {
                     borderRadius: 1,
                   }}
                 >
-                  <Typography variant="body2">No tasks</Typography>
+                  <Typography variant="body2">{t('common.noTasks')}</Typography>
                 </Box>
               ) : (
                 column.tasks.map((task) => {
@@ -641,7 +695,7 @@ export function ScrumboardView() {
                         />
                         {task.dueDate && (
                           <Typography variant="caption" color="text.secondary">
-                            Due: {new Date(task.dueDate).toLocaleDateString()}
+                            {t('tasks.due')}: {new Date(task.dueDate).toLocaleDateString()}
                           </Typography>
                         )}
                       </Box>
@@ -653,8 +707,8 @@ export function ScrumboardView() {
                             <Tooltip
                               title={
                                 column.id === 'done' && !isChefProjet
-                                  ? 'Only project manager can move from Done'
-                                  : 'Move left'
+                                  ? t('tasks.onlyPMCanMoveFromDone')
+                                  : t('tasks.moveLeft')
                               }
                             >
                               <span>
@@ -677,8 +731,8 @@ export function ScrumboardView() {
                             <Tooltip
                               title={
                                 column.id === 'review' && !isChefProjet
-                                  ? 'Only project manager can mark as Done'
-                                  : 'Move right'
+                                  ? t('tasks.onlyPMCanMarkAsDone')
+                                  : t('tasks.moveRight')
                               }
                             >
                               <span>
@@ -710,44 +764,44 @@ export function ScrumboardView() {
 
       {/* Create Task Dialog */}
       <Dialog open={openCreateDialog} onClose={() => setOpenCreateDialog(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Create New Task</DialogTitle>
+        <DialogTitle>{t('tasks.createNewTask')}</DialogTitle>
         <DialogContent>
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2 }}>
             <TextField
               fullWidth
-              label="Task Name"
+              label={t('tasks.taskName')}
               value={newTask.taskName}
               onChange={(e) => setNewTask({ ...newTask, taskName: e.target.value })}
               required
             />
             <TextField
               fullWidth
-              label="Description"
+              label={t('common.description')}
               value={newTask.description}
               onChange={(e) => setNewTask({ ...newTask, description: e.target.value })}
               multiline
               rows={3}
             />
             <FormControl fullWidth>
-              <InputLabel>Priority</InputLabel>
+              <InputLabel>{t('common.priority')}</InputLabel>
               <Select
                 value={newTask.priority}
-                label="Priority"
+                label={t('common.priority')}
                 onChange={(e) => setNewTask({ ...newTask, priority: e.target.value })}
               >
-                <MenuItem value="low">Low</MenuItem>
-                <MenuItem value="medium">Medium</MenuItem>
-                <MenuItem value="high">High</MenuItem>
+                <MenuItem value="low">{t('common.low')}</MenuItem>
+                <MenuItem value="medium">{t('common.medium')}</MenuItem>
+                <MenuItem value="high">{t('common.high')}</MenuItem>
               </Select>
             </FormControl>
             <FormControl fullWidth>
-              <InputLabel>Assign To</InputLabel>
+              <InputLabel>{t('tasks.assignedTo')}</InputLabel>
               <Select
                 value={newTask.assignedTo}
-                label="Assign To"
+                label={t('tasks.assignedTo')}
                 onChange={(e) => setNewTask({ ...newTask, assignedTo: e.target.value })}
               >
-                <MenuItem value="">Unassigned</MenuItem>
+                <MenuItem value="">{t('tasks.unassigned')}</MenuItem>
                 {teamMembers.map((member) => (
                   <MenuItem key={member.id} value={member.id}>
                     {member.firstName} {member.lastName}
@@ -756,13 +810,13 @@ export function ScrumboardView() {
               </Select>
             </FormControl>
             <FormControl fullWidth>
-              <InputLabel>Project</InputLabel>
+              <InputLabel>{t('tasks.project')}</InputLabel>
               <Select
                 value={newTask.projectId}
-                label="Project"
+                label={t('tasks.project')}
                 onChange={(e) => setNewTask({ ...newTask, projectId: e.target.value, teamId: '' })}
               >
-                <MenuItem value="">None</MenuItem>
+                <MenuItem value="">{t('tasks.none')}</MenuItem>
                 {projects.map((project) => (
                   <MenuItem key={project.id} value={project.id}>
                     {project.name}
@@ -771,13 +825,13 @@ export function ScrumboardView() {
               </Select>
             </FormControl>
             <FormControl fullWidth>
-              <InputLabel>Team</InputLabel>
+              <InputLabel>{t('tasks.team')}</InputLabel>
               <Select
                 value={newTask.teamId}
-                label="Team"
+                label={t('tasks.team')}
                 onChange={(e) => setNewTask({ ...newTask, teamId: e.target.value, projectId: '' })}
               >
-                <MenuItem value="">None</MenuItem>
+                <MenuItem value="">{t('tasks.none')}</MenuItem>
                 {teams.map((team) => (
                   <MenuItem key={team.id} value={team.id}>
                     {team.name}
@@ -787,7 +841,7 @@ export function ScrumboardView() {
             </FormControl>
             <TextField
               fullWidth
-              label="Due Date"
+              label={t('tasks.dueDate')}
               type="date"
               value={newTask.dueDate}
               onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
@@ -797,7 +851,7 @@ export function ScrumboardView() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setOpenCreateDialog(false)} disabled={isCreating}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button
             onClick={handleCreateTask}
@@ -805,7 +859,7 @@ export function ScrumboardView() {
             disabled={isCreating || !newTask.taskName.trim()}
             startIcon={isCreating ? <CircularProgress size={16} color="inherit" /> : null}
           >
-            {isCreating ? 'Creating...' : 'Create Task'}
+            {isCreating ? t('tasks.creating') : t('tasks.createTask')}
           </Button>
         </DialogActions>
       </Dialog>

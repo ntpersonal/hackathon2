@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect, useCallback } from 'react';
 
 import Box from '@mui/material/Box';
@@ -38,6 +39,7 @@ interface Invitation {
 
 export function MembreDashboardView() {
   const { token, user } = useAuth();
+  const { t } = useTranslation();
 
   const [loading, setLoading] = useState(true);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -94,9 +96,9 @@ export function MembreDashboardView() {
   // Calculate task stats
   const taskStats = {
     total: tasks.length,
-    inProgress: tasks.filter(t => t.status === 'in_progress').length,
-    completed: tasks.filter(t => t.status === 'completed').length,
-    pending: tasks.filter(t => t.status === 'not_started').length,
+    inProgress: tasks.filter(task => task.status === 'in_progress').length,
+    completed: tasks.filter(task => task.status === 'completed').length,
+    pending: tasks.filter(task => task.status === 'not_started').length,
   };
 
   // Get recent tasks (last 5)
@@ -138,7 +140,7 @@ export function MembreDashboardView() {
   return (
     <>
       <Typography variant="h4" sx={{ mb: 5 }}>
-        Welcome back, {user?.firstName}! 👋
+        {t('common.welcomeBack')}, {user?.firstName}! 👋
       </Typography>
 
       {/* Stats Cards */}
@@ -148,7 +150,7 @@ export function MembreDashboardView() {
             <Iconify icon="solar:clipboard-list-bold" width={48} sx={{ color: 'primary.main', mb: 1 }} />
             <Typography variant="h3" color="primary.main">{taskStats.total}</Typography>
             <Typography variant="body2" color="text.secondary">
-              Total Tasks
+              {t('common.totalTasks')}
             </Typography>
           </Card>
         </Grid>
@@ -158,7 +160,7 @@ export function MembreDashboardView() {
             <Iconify icon="solar:refresh-bold" width={48} sx={{ color: 'warning.main', mb: 1 }} />
             <Typography variant="h3" color="warning.main">{taskStats.inProgress}</Typography>
             <Typography variant="body2" color="text.secondary">
-              In Progress
+              {t('tasks.inProgress')}
             </Typography>
           </Card>
         </Grid>
@@ -168,7 +170,7 @@ export function MembreDashboardView() {
             <Iconify icon="solar:check-circle-bold" width={48} sx={{ color: 'success.main', mb: 1 }} />
             <Typography variant="h3" color="success.main">{taskStats.completed}</Typography>
             <Typography variant="body2" color="text.secondary">
-              Completed
+              {t('tasks.completed')}
             </Typography>
           </Card>
         </Grid>
@@ -178,7 +180,7 @@ export function MembreDashboardView() {
             <Iconify icon="solar:users-group-rounded-bold" width={48} sx={{ color: 'info.main', mb: 1 }} />
             <Typography variant="h3" color="info.main">{teamsCount}</Typography>
             <Typography variant="body2" color="text.secondary">
-              My Teams
+              {t('team.title')}
             </Typography>
           </Card>
         </Grid>
@@ -189,14 +191,14 @@ export function MembreDashboardView() {
         <Grid size={{ xs: 12, md: 8 }}>
           <Card sx={{ p: 3 }}>
             <Typography variant="h6" sx={{ mb: 3 }}>
-              Recent Tasks
+              {t('tasks.recentTasks')}
             </Typography>
 
             {recentTasks.length === 0 ? (
               <Box sx={{ textAlign: 'center', py: 4 }}>
                 <Iconify icon="solar:clipboard-list-bold" width={48} sx={{ color: 'text.secondary', mb: 1 }} />
                 <Typography variant="body2" color="text.secondary">
-                  No tasks assigned yet
+                  {t('tasks.noTasksAssigned')}
                 </Typography>
               </Box>
             ) : (
@@ -216,7 +218,7 @@ export function MembreDashboardView() {
                     <Box>
                       <Typography variant="subtitle2">{task.taskName}</Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {task.project?.name || 'No project'}
+                        {task.project?.name || t('tasks.noProject')}
                       </Typography>
                     </Box>
                     <Box sx={{ display: 'flex', gap: 1 }}>
@@ -243,7 +245,7 @@ export function MembreDashboardView() {
         <Grid size={{ xs: 12, md: 4 }}>
           <Card sx={{ p: 3 }}>
             <Typography variant="h6" sx={{ mb: 3 }}>
-              Team Invitations
+              {t('team.teamInvitations')}
               {invitations.length > 0 && (
                 <Chip label={invitations.length} color="warning" size="small" sx={{ ml: 1 }} />
               )}
@@ -253,7 +255,7 @@ export function MembreDashboardView() {
               <Box sx={{ textAlign: 'center', py: 4 }}>
                 <Iconify icon="solar:letter-bold" width={48} sx={{ color: 'text.secondary', mb: 1 }} />
                 <Typography variant="body2" color="text.secondary">
-                  No pending invitations
+                  {t('team.noPendingInvitations')}
                 </Typography>
               </Box>
             ) : (
@@ -268,7 +270,7 @@ export function MembreDashboardView() {
                     }}
                   >
                     <Typography variant="subtitle2">{invitation.team.name}</Typography>
-                    <Chip label="Pending" color="warning" size="small" sx={{ mt: 1 }} />
+                    <Chip label={t('team.pending')} color="warning" size="small" sx={{ mt: 1 }} />
                   </Box>
                 ))}
               </Box>
