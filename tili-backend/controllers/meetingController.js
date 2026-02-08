@@ -22,6 +22,34 @@ const getAllMeetings = async (req, res) => {
     // Construire les conditions de filtrage
     const where = {};
 
+    // Filter by role: project_manager should only see meetings from their projects
+    if (req.user.role === 'project_manager') {
+      const { Project } = require('../models');
+      // Get projects where user is chef de projet
+      const userProjects = await Project.findAll({
+        where: {
+          [Op.or]: [
+            { chefProjet: req.user.id },
+            { createdBy: req.user.id }
+          ]
+        },
+        attributes: ['id']
+      });
+      const projectIds = userProjects.map(p => p.id);
+
+      if (projectIds.length > 0) {
+        where.projectId = { [Op.in]: projectIds };
+      } else {
+        // No projects found, return empty
+        where.id = -1;
+      }
+    }
+    // Consultants should only see meetings they're invited to
+    else if (req.user.role === 'consultant') {
+      where.attendees = { [Op.contains]: [req.user.id] };
+    }
+    // Admin sees all meetings (no additional filter)
+
     if (status) {
       where.status = status;
     }

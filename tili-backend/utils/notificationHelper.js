@@ -183,6 +183,37 @@ const notifyMeetingScheduled = async (meeting, participantIds, scheduledByUserId
   return notifications;
 };
 
+/**
+ * Notify team managers about document upload
+ */
+const notifyDocumentUploaded = async (document, uploadedByUser, teamManagers) => {
+  const notifications = [];
+  
+  for (const manager of teamManagers) {
+    if (manager.id === uploadedByUser.id) continue; // Don't notify uploader
+    
+    const notification = await createNotification({
+      userId: manager.id,
+      type: 'document_uploaded',
+      title: 'New Document Uploaded',
+      message: `${uploadedByUser.firstName} ${uploadedByUser.lastName} uploaded a document: ${document.title}`,
+      relatedEntityType: 'document',
+      relatedEntityId: document.id,
+      actionUrl: `/chefprojet/documents`,
+      triggeredBy: uploadedByUser.id,
+      metadata: {
+        documentId: document.id,
+        documentTitle: document.title,
+        uploadedBy: `${uploadedByUser.firstName} ${uploadedByUser.lastName}`
+      }
+    });
+    
+    if (notification) notifications.push(notification);
+  }
+  
+  return notifications;
+};
+
 module.exports = {
   createNotification,
   notifyTaskAssigned,
@@ -190,5 +221,6 @@ module.exports = {
   notifyTeamInvitation,
   notifyInvitationResponse,
   notifyProjectNewTask,
-  notifyMeetingScheduled
+  notifyMeetingScheduled,
+  notifyDocumentUploaded
 };

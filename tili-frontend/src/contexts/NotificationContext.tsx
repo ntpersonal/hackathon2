@@ -62,8 +62,11 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
       if (response.ok) {
         const data = await response.json();
         if (data.success) {
-          setNotifications(data.data.notifications);
-          setUnreadCount(data.data.unreadCount);
+          const notifs = data.data.notifications;
+          setNotifications(notifs);
+          // Calculate unread count from notifications
+          const unread = notifs.filter((n: Notification) => !n.isRead).length;
+          setUnreadCount(unread);
         }
       }
     } catch (error) {
@@ -79,7 +82,7 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
 
       try {
         const response = await fetch(`${API_URL}/notifications/${id}/read`, {
-          method: 'PATCH',
+          method: 'PUT',
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -103,24 +106,19 @@ export function NotificationProvider({ children }: NotificationProviderProps) {
     if (!token) return;
 
     try {
-      const unreadIds = notifications.filter((n) => !n.isRead).map((n) => n.id);
-      if (unreadIds.length === 0) return;
+      const response = await fetch(`${API_URL}/notifications/mark-all-read`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-      await Promise.all(
-        unreadIds.map((id) =>
-          fetch(`${API_URL}/notifications/${id}/read`, {
-            method: 'PATCH',
-            headers: { Authorization: `Bearer ${token}` },
-          })
-        )
-      );
-
-      setNotifications((prev) => prev.map((notif) => ({ ...notif, isRead: true })));
-      setUnreadCount(0);
+      if (response.ok) {
+        setNotifications((prev) => prev.map((notif) => ({ ...notif, isRead: true })));
+        setUnreadCount(0);
+      }
     } catch (error) {
       console.error('Error marking all as read:', error);
     }
-  }, [notifications, token]);
+  }, [token]);
 
   const deleteNotification = useCallback(
     async (id: number) => {

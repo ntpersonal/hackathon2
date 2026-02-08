@@ -1,4 +1,5 @@
-const { Document, User, Project, Meeting, Log, ProjectMember } = require('../models');
+const { Document, User, Project, Meeting, Log, ProjectMember, Team, TeamMember } = require('../models');
+const { notifyDocumentUploaded } = require('../utils/notificationHelper');
 const { Op } = require('sequelize');
 const fs = require('fs');
 const path = require('path');
@@ -7,13 +8,13 @@ let GoogleGenerativeAI, PDFParse, mammoth;
 try {
   const { GoogleGenerativeAI: GeminiAI } = require('@google/generative-ai');
   GoogleGenerativeAI = GeminiAI;
-  
+
   // pdf-parse v2.x - extract the PDFParse class
   const pdfParseModule = require('pdf-parse');
   PDFParse = pdfParseModule.PDFParse;
-  
+
   mammoth = require('mammoth');
-  
+
   console.log('AI dependencies loaded successfully:', {
     GoogleGenerativeAI: !!GoogleGenerativeAI,
     PDFParse: typeof PDFParse,
@@ -25,14 +26,23 @@ try {
 
 // Initialize Gemini client
 let genAI, model;
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const GEMINI_FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-2.0-flash';
+
 if (GoogleGenerativeAI && process.env.GOOGLE_API_KEY) {
   try {
     genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
-    
-    // ✅ Use the correct model name for your API key
-    const modelName = 'gemini-2.5-flash';
-    model = genAI.getGenerativeModel({ model: modelName });
-    console.log('✅ Gemini AI initialized successfully with model:', modelName);
+    // Safety: BLOCK_ONLY_HIGH so document content is less likely to be blocked
+    const { HarmCategory, HarmBlockThreshold } = require('@google/generative-ai');
+    const safetySettings = [
+      { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+      { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+      { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+      { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+      { category: HarmCategory.HARM_CATEGORY_CIVIC_INTEGRITY, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+    ];
+    model = genAI.getGenerativeModel({ model: GEMINI_MODEL, safetySettings });
+    console.log('✅ Gemini AI initialized successfully with model:', GEMINI_MODEL);
   } catch (error) {
     console.error('❌ Failed to initialize Gemini:', error.message);
   }
@@ -69,16 +79,16 @@ function mapDocumentType(type) {
 const extractTextFromFile = async (filePath, mimeType) => {
   try {
     console.log('Extracting text from file:', { filePath, mimeType });
-    
+
     // Check if file exists
     if (!fs.existsSync(filePath)) {
       console.error('File does not exist:', filePath);
       return null;
     }
-    
+
     // Check if libraries are loaded
     console.log('Libraries available:', { PDFParse: typeof PDFParse, mammoth: !!mammoth });
-    
+
     // PDF files
     if (mimeType === 'application/pdf') {
       if (!PDFParse) {
@@ -88,14 +98,14 @@ const extractTextFromFile = async (filePath, mimeType) => {
       console.log('Processing PDF file...');
       const dataBuffer = fs.readFileSync(filePath);
       console.log('PDF buffer size:', dataBuffer.length);
-      
+
       // ✅ pdf-parse v2.x: Create instance and call getText()
       const parser = new PDFParse({ data: dataBuffer });
       const result = await parser.getText();
       console.log('PDF text extracted, length:', result.text.length);
       return result.text;
     }
-    
+
     // Word documents (.docx)
     if (mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
       if (!mammoth) {
@@ -107,7 +117,7 @@ const extractTextFromFile = async (filePath, mimeType) => {
       console.log('DOCX text extracted, length:', result.value.length);
       return result.value;
     }
-    
+
     // Text files
     if (mimeType === 'text/plain' || mimeType === 'text/markdown') {
       console.log('Processing text file...');
@@ -115,7 +125,7 @@ const extractTextFromFile = async (filePath, mimeType) => {
       console.log('Text file extracted, length:', text.length);
       return text;
     }
-    
+
     console.log('Unsupported mime type:', mimeType);
     return null;
   } catch (error) {
@@ -125,28 +135,23 @@ const extractTextFromFile = async (filePath, mimeType) => {
 };
 
 /**
- * Generate AI summary using Gemini
+ * Generate AI summary using Gemini (tries main model, then fallback model)
  */
 const generateAISummary = async (text, documentType) => {
-  try {
-    if (!model) {
-      console.warn('Gemini model not initialized');
-      return null;
-    }
+  if (!genAI || !process.env.GOOGLE_API_KEY) {
+    console.warn('Gemini not available');
+    return null;
+  }
 
-    if (!text || text.trim().length === 0) {
-      console.warn('No text provided for summarization');
-      return null;
-    }
+  if (!text || text.trim().length === 0) {
+    console.warn('No text provided for summarization');
+    return null;
+  }
 
-    // Truncate text if too long (Gemini has a 30k token limit for gemini-pro)
-    const maxLength = 100000;
-    const truncatedText = text.length > maxLength ? text.substring(0, maxLength) : text;
+  const maxLength = 100000;
+  const truncatedText = text.length > maxLength ? text.substring(0, maxLength) : text;
 
-    console.log('Generating AI summary for document type:', documentType);
-    console.log('Text length:', text.length, 'Truncated length:', truncatedText.length);
-
-    const prompt = `Analysez ce document de type "${documentType}" et créez un résumé COURT et CONCIS adapté pour une lecture vocale (maximum 150 mots).
+  const prompt = `Analysez ce document de type "${documentType}" et créez un résumé COURT et CONCIS adapté pour une lecture vocale (maximum 150 mots).
 
 Le résumé doit inclure:
 1. L'objectif principal du document (1 phrase)
@@ -159,26 +164,58 @@ Utilisez un langage simple et fluide, facile à lire à voix haute.
 Document:
 ${truncatedText}`;
 
-    const result = await model.generateContent(prompt);
-    const response = await result.response;
-    const summary = response.text();
-    
-    console.log('AI summary generated, length:', summary.length);
-    
-    return {
-      summary,
-      wordCount: text.split(/\s+/).length,
-      generatedAt: new Date().toISOString()
-    };
-  } catch (error) {
-    console.error('Error generating AI summary:', error);
-    console.error('Error details:', {
-      message: error.message,
-      status: error.status,
-      type: error.type
-    });
-    return null;
+  const modelNames = [GEMINI_MODEL, GEMINI_FALLBACK_MODEL];
+  let lastError = null;
+  const { HarmCategory, HarmBlockThreshold } = require('@google/generative-ai');
+  const safetySettings = [
+    { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+    { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+    { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+    { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+    { category: HarmCategory.HARM_CATEGORY_CIVIC_INTEGRITY, threshold: HarmBlockThreshold.BLOCK_ONLY_HIGH },
+  ];
+
+  for (const modelName of modelNames) {
+    try {
+      const currentModel = genAI.getGenerativeModel({ model: modelName, safetySettings });
+
+      console.log('Generating AI summary with model:', modelName);
+      const result = await currentModel.generateContent(prompt);
+      const response = result.response;
+
+      let summary;
+      try {
+        summary = response.text ? response.text() : '';
+      } catch (textError) {
+        lastError = textError;
+        console.warn('Response.text() failed (e.g. blocked):', textError.message);
+        continue;
+      }
+
+      if (!summary || typeof summary !== 'string' || !summary.trim()) {
+        console.warn('Empty summary from model', modelName);
+        continue;
+      }
+
+      console.log('AI summary generated with', modelName, 'length:', summary.length);
+      return {
+        summary: summary.trim(),
+        wordCount: text.split(/\s+/).length,
+        generatedAt: new Date().toISOString()
+      };
+    } catch (error) {
+      lastError = error;
+      console.error('Error generating AI summary with', modelName, ':', error.message);
+      if (error.message && (error.message.includes('404') || error.message.includes('not found'))) {
+        console.warn('Model may not be available for this API key, trying fallback...');
+      }
+    }
   }
+
+  if (lastError) {
+    console.error('All models failed. Last error:', lastError.message);
+  }
+  return null;
 };
 
 /**
@@ -251,7 +288,7 @@ const uploadDocument = async (req, res) => {
 
     // Extract text and generate summary if requested
     let aiSummary = null;
-    if (generateSummary === 'true' && model) {
+    if (generateSummary === 'true' && genAI) {
       try {
         const extractedText = await extractTextFromFile(req.file.path, req.file.mimetype);
         if (extractedText) {
@@ -320,6 +357,51 @@ const uploadDocument = async (req, res) => {
       ]
     });
 
+    // Notify team managers about the document upload
+    try {
+      // Get all teams where the uploader is a member
+      const userTeams = await TeamMember.findAll({
+        where: { userId: req.user.id },
+        include: [{
+          model: Team,
+          as: 'team',
+          include: [{
+            model: TeamMember,
+            as: 'members',
+            where: { role: 'manager' },
+            include: [{
+              model: User,
+              as: 'user',
+              attributes: ['id', 'firstName', 'lastName', 'email']
+            }]
+          }]
+        }]
+      });
+
+      // Collect all unique team managers
+      const teamManagers = [];
+      const managerIds = new Set();
+
+      for (const userTeam of userTeams) {
+        if (userTeam.team && userTeam.team.members) {
+          for (const member of userTeam.team.members) {
+            if (member.user && !managerIds.has(member.user.id)) {
+              managerIds.add(member.user.id);
+              teamManagers.push(member.user);
+            }
+          }
+        }
+      }
+
+      // Send notifications to team managers
+      if (teamManagers.length > 0) {
+        await notifyDocumentUploaded(uploadedDocument, req.user, teamManagers);
+      }
+    } catch (notifError) {
+      console.error('Error sending document upload notifications:', notifError);
+      // Don't fail the upload if notification fails
+    }
+
     res.status(201).json({
       success: true,
       message: 'Document uploadé avec succès',
@@ -349,11 +431,11 @@ const generateDocumentSummary = async (req, res) => {
     const { id } = req.params;
 
     // Check if Gemini is available
-    if (!model) {
-      console.error('Gemini model not initialized. API Key:', process.env.GOOGLE_API_KEY ? 'Present' : 'Missing');
+    if (!genAI || !process.env.GOOGLE_API_KEY) {
+      console.error('Gemini not initialized. API Key:', process.env.GOOGLE_API_KEY ? 'Present' : 'Missing');
       return res.status(503).json({
         success: false,
-        message: 'Service de résumé AI non disponible. Veuillez configurer GOOGLE_API_KEY.'
+        message: 'Service de résumé AI non disponible. Veuillez configurer GOOGLE_API_KEY dans .env.'
       });
     }
 
@@ -401,10 +483,10 @@ const generateDocumentSummary = async (req, res) => {
     const aiSummary = await generateAISummary(extractedText, document.type);
 
     if (!aiSummary) {
-      console.error('Failed to generate AI summary');
+      console.error('Failed to generate AI summary (tried', GEMINI_MODEL, 'and', GEMINI_FALLBACK_MODEL, ')');
       return res.status(500).json({
         success: false,
-        message: 'Erreur lors de la génération du résumé'
+        message: 'Impossible de générer le résumé. Vérifiez que GOOGLE_API_KEY est valide et que les quotas Gemini ne sont pas dépassés. Vous pouvez définir GEMINI_MODEL=gemini-2.0-flash dans .env si nécessaire.'
       });
     }
 
@@ -432,7 +514,7 @@ const generateDocumentSummary = async (req, res) => {
     res.status(200).json({
       success: true,
       message: 'Résumé AI généré avec succès',
-      data: { 
+      data: {
         summary: aiSummary,
         document: {
           id: document.id,
@@ -444,10 +526,11 @@ const generateDocumentSummary = async (req, res) => {
 
   } catch (error) {
     console.error('Erreur lors de la génération du résumé:', error);
+    const message = error?.message || String(error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la génération du résumé',
-      error: error.message
+      error: message
     });
   }
 };

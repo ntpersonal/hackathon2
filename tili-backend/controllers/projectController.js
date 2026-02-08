@@ -20,6 +20,39 @@ const getAllProjects = async (req, res) => {
 
     // Construire les conditions de filtrage
     const where = {};
+    const andConditions = [];
+
+    // Filter by role: project_manager should only see their own projects
+    if (req.user.role === 'project_manager') {
+      andConditions.push({
+        [Op.or]: [
+          { chefProjet: req.user.id },
+          { createdBy: req.user.id }
+        ]
+      });
+    }
+    // Consultants should only see projects they're members of
+    else if (req.user.role === 'consultant') {
+      // Get project IDs where user is a member
+      const memberProjects = await ProjectMember.findAll({
+        where: { userId: req.user.id },
+        attributes: ['projectId']
+      });
+      const projectIds = memberProjects.map(pm => pm.projectId);
+
+      if (projectIds.length > 0) {
+        where.id = { [Op.in]: projectIds };
+      } else {
+        // No projects found, return empty
+        where.id = -1;
+      }
+    }
+    // Admin sees all projects (no role-based filter)
+
+    // Apply teamId filter if provided (from query params)
+    if (req.query.teamId) {
+      where.teamId = req.query.teamId;
+    }
 
     if (status) {
       where.status = status;
@@ -31,10 +64,17 @@ const getAllProjects = async (req, res) => {
 
     // Recherche par nom ou description
     if (search) {
-      where[Op.or] = [
-        { name: { [Op.like]: `%${search}%` } },
-        { description: { [Op.like]: `%${search}%` } }
-      ];
+      andConditions.push({
+        [Op.or]: [
+          { name: { [Op.like]: `%${search}%` } },
+          { description: { [Op.like]: `%${search}%` } }
+        ]
+      });
+    }
+
+    // Combine all conditions
+    if (andConditions.length > 0) {
+      where[Op.and] = andConditions;
     }
 
     // Calculer l'offset pour la pagination

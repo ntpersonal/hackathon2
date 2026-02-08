@@ -77,6 +77,8 @@ export function NotificationPopover({ data = [], sx, ...other }: NotificationPop
         return 'solar:close-circle-bold';
       case 'meeting_scheduled':
         return 'solar:calendar-bold';
+      case 'document_uploaded':
+        return 'solar:file-text-bold';
       default:
         return 'solar:bell-bing-bold';
     }

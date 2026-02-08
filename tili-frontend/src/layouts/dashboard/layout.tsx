@@ -8,7 +8,7 @@ import Alert from '@mui/material/Alert';
 import { useTheme } from '@mui/material/styles';
 
 import { useAuth } from 'src/contexts';
-import { _langs, _notifications } from 'src/_mock';
+import { _langs } from 'src/_mock';
 
 import { VoiceControlButton } from 'src/components/voice-control';
 
@@ -25,7 +25,7 @@ import { MenuButton } from '../components/menu-button';
 import { getNavDataByRole } from '../nav-config-dashboard';
 import { AccountPopover } from '../components/account-popover';
 import { LanguagePopover } from '../components/language-popover';
-import { NotificationsPopover } from '../components/notifications-popover';
+import { NotificationPopover } from 'src/components/notifications/notification-popover';
 
 import type { MainSectionProps } from '../core/main-section';
 import type { HeaderSectionProps } from '../core/header-section';
@@ -91,7 +91,7 @@ export function DashboardLayout({
           <LanguagePopover data={_langs} />
 
           {/** @slot Notifications popover */}
-          <NotificationsPopover data={_notifications} />
+          <NotificationPopover />
 
           {/** @slot Account drawer */}
           <AccountPopover data={_account} />
@@ -139,7 +139,7 @@ export function DashboardLayout({
       ]}
     >
       {renderMain()}
-      
+
       {/* Voice Control Button - Available for consultant and project_manager */}
       {(user?.role === 'consultant' || user?.role === 'project_manager') && <VoiceControlButton />}
     </LayoutSection>

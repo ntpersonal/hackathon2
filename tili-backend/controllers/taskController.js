@@ -24,6 +24,33 @@ const getAllTasks = async (req, res) => {
     // Construire les conditions de filtrage
     const where = {};
 
+    // Filter by role: project_manager should only see tasks from their projects
+    if (req.user.role === 'project_manager') {
+      // Get projects where user is chef de projet
+      const userProjects = await Project.findAll({
+        where: {
+          [Op.or]: [
+            { chefProjet: req.user.id },
+            { createdBy: req.user.id }
+          ]
+        },
+        attributes: ['id']
+      });
+      const projectIds = userProjects.map(p => p.id);
+
+      if (projectIds.length > 0) {
+        where.projectId = { [Op.in]: projectIds };
+      } else {
+        // No projects found, return empty
+        where.id = -1;
+      }
+    }
+    // Consultants should only see their assigned tasks
+    else if (req.user.role === 'consultant') {
+      where.assignedTo = req.user.id;
+    }
+    // Admin sees all tasks (no additional filter)
+
     if (status) {
       where.status = status;
     }
@@ -282,7 +309,7 @@ const createTask = async (req, res) => {
         where: { projectId },
         attributes: ['userId']
       });
-      
+
       if (projectMembers.length > 0) {
         await notifyProjectNewTask(createdTask, projectMembers, req.user.id);
       }
@@ -352,7 +379,7 @@ const updateTask = async (req, res) => {
             { from: 'review', to: 'completed' },
             { from: 'review', to: 'in_progress' }
           ];
-          
+
           const isAllowed = allowedTransitions.some(
             t => t.from === task.status && t.to === status
           );
@@ -371,7 +398,7 @@ const updateTask = async (req, res) => {
             { from: 'in_progress', to: 'review' },
             { from: 'in_progress', to: 'not_started' }
           ];
-          
+
           const isAllowed = allowedTransitions.some(
             t => t.from === task.status && t.to === status
           );
