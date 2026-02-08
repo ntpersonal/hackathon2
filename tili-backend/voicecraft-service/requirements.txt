@@ -1,0 +1,11 @@
+# Google Text-to-Speech Service - Python Dependencies
+
+# Web framework
+Flask==3.0.0
+flask-cors==4.0.0
+
+# Text-to-Speech
+gTTS==2.5.0
+
+# Utilities
+python-dotenv==1.0.0
