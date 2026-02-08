@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Box,
+  Card,
   Container,
   Typography,
   Button,
-  Paper,
   CircularProgress,
   Alert,
   Chip,
@@ -125,13 +125,12 @@ export function MeetingRoomView() {
   }
 
   return (
-    <Box sx={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <Box sx={{ height: 'calc(100vh - 64px)', display: 'flex', flexDirection: 'column', p: 2 }}>
       {/* Header */}
-      <Paper
-        elevation={3}
+      <Card
         sx={{
           p: 2,
-          borderRadius: 0,
+          mb: 2,
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
@@ -143,10 +142,10 @@ export function MeetingRoomView() {
           </Typography>
           <Stack direction="row" spacing={1} alignItems="center">
             {user.isModerator && (
-              <Chip 
-                icon={<Iconify icon="mdi:shield-crown" />}
-                label="Host" 
-                size="small" 
+              <Chip
+                icon={<Iconify icon="solar:shield-keyhole-bold-duotone" />}
+                label="Host"
+                size="small"
                 color="warning"
               />
             )}
@@ -160,7 +159,7 @@ export function MeetingRoomView() {
             />
             {isRecording && (
               <Chip
-                icon={<Iconify icon="mdi:record-circle" />}
+                icon={<Iconify icon="solar:danger-triangle-bold" />}
                 label="Recording"
                 size="small"
                 color="error"
@@ -169,32 +168,32 @@ export function MeetingRoomView() {
           </Stack>
         </Box>
         <Button
-          variant="outlined"
+          variant="contained"
           color="error"
-          startIcon={<Iconify icon="mdi:phone-hangup" />}
+          startIcon={<Iconify icon="mingcute:close-line" />}
           onClick={handleMeetingEnd}
         >
           Leave Meeting
         </Button>
-      </Paper>
+      </Card>
 
       {/* User Instructions */}
-      <Box sx={{ px: 2, pt: 2 }}>
+      <Box sx={{ mb: 2 }}>
         {user.isModerator ? (
-          <Alert severity="info" sx={{ mb: 1 }}>
-            <strong>You are the meeting host.</strong> Join first to allow others to enter. 
+          <Alert severity="info">
+            <strong>You are the meeting host.</strong> Join first to allow others to enter.
             If you see a prejoin screen, click through it to start the meeting.
           </Alert>
         ) : (
-          <Alert severity="warning" sx={{ mb: 1 }}>
-            <strong>Please wait for the host to join first.</strong> If you see a prejoin screen 
+          <Alert severity="warning">
+            <strong>Please wait for the host to join first.</strong> If you see a prejoin screen
             or "waiting room" message, wait 30 seconds and refresh the page. Do NOT click "I am the host".
           </Alert>
         )}
       </Box>
 
       {/* Jitsi Meet Container */}
-      <Box sx={{ flex: 1, overflow: 'hidden', px: 2, pb: 2 }}>
+      <Card sx={{ flex: 1, overflow: 'hidden', p: 0, borderRadius: 2 }}>
         <JitsiMeet
           roomName={meeting.roomName}
           displayName={user.displayName}
@@ -203,7 +202,7 @@ export function MeetingRoomView() {
           onMeetingEnd={handleMeetingEnd}
           onRecordingStatusChanged={handleRecordingStatusChanged}
         />
-      </Box>
+      </Card>
     </Box>
   );
 }

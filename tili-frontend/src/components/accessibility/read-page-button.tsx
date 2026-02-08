@@ -1,4 +1,5 @@
 import { useState } from 'react';
+
 import { Fab, Tooltip, CircularProgress, Menu, MenuItem, ListItemIcon, ListItemText } from '@mui/material';
 import { Iconify } from 'src/components/iconify';
 import { useAuth } from 'src/contexts';
@@ -32,7 +33,7 @@ export function ReadPageButton() {
   const extractPageText = (): string => {
     // Get main content area (skip navigation, headers, etc.)
     const mainContent = document.querySelector('main') || document.body;
-    
+
     // Get all visible text elements in DOM order
     const walker = document.createTreeWalker(
       mainContent,
@@ -80,10 +81,10 @@ export function ReadPageButton() {
 
     // Join with spaces and clean up
     let fullText = textParts.join(' ');
-    
+
     // Clean up multiple spaces
     fullText = fullText.replace(/\s+/g, ' ');
-    
+
     // Add periods for better speech pauses
     fullText = fullText.replace(/([.!?])\s+/g, '$1 ');
 
@@ -172,7 +173,7 @@ export function ReadPageButton() {
 
       // Create and play audio
       const audio = new Audio(audioUrl);
-      
+
       audio.onplay = () => {
         setIsGenerating(false);
         setIsReading(true);
@@ -315,7 +316,7 @@ export function ReadPageButton() {
             <ListItemIcon>
               <span style={{ fontSize: 28 }}>{lang.icon}</span>
             </ListItemIcon>
-            <ListItemText 
+            <ListItemText
               primary={lang.name}
               primaryTypographyProps={{
                 fontWeight: 500,

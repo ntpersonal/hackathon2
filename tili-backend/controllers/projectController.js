@@ -171,6 +171,38 @@ const getProjectById = async (req, res) => {
       });
     }
 
+    // Check permissions
+    const userRole = req.user.role;
+    const userId = req.user.id;
+
+    // Admin has full access
+    if (userRole === 'admin') {
+      // Allow
+    }
+    // Project Manager can only see projects they manage or created
+    else if (userRole === 'project_manager') {
+      const isManager = project.chefProjet === userId || project.createdBy === userId;
+      // Also allow if they are a member (though typically PMs are members of their own projects)
+      const isMember = project.projectMembers && project.projectMembers.some(pm => pm.user.id === userId);
+
+      if (!isManager && !isMember) {
+        return res.status(403).json({
+          success: false,
+          message: 'Accès non autorisé à ce projet'
+        });
+      }
+    }
+    // Consultants can only see projects they are members of
+    else if (userRole === 'consultant') {
+      const isMember = project.projectMembers && project.projectMembers.some(pm => pm.user.id === userId);
+      if (!isMember) {
+        return res.status(403).json({
+          success: false,
+          message: 'Accès non autorisé à ce projet'
+        });
+      }
+    }
+
     // Compter les tâches par statut
     const tasksByStatus = await Task.findAll({
       where: { projectId: id },

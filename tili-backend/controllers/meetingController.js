@@ -1,4 +1,4 @@
-const { Meeting, User, Project, Document, Log } = require('../models');
+const { Meeting, User, Project, Document, Log, Sequelize } = require('../models');
 const { Op } = require('sequelize');
 const crypto = require('crypto');
 
@@ -42,6 +42,55 @@ const getAllMeetings = async (req, res) => {
 
     if (projectId) {
       where.projectId = projectId;
+    }
+
+    // Role-based filtering
+    const userRole = req.user.role;
+    const userId = req.user.id;
+
+    if (userRole === 'project_manager') {
+      // Find projects managed by this user
+      const managedProjects = await Project.findAll({
+        where: {
+          [Op.or]: [
+            { chefProjet: userId },
+            { createdBy: userId }
+          ]
+        },
+        attributes: ['id']
+      });
+      const managedProjectIds = managedProjects.map(p => p.id);
+
+      where[Op.or] = [
+        { projectId: { [Op.in]: managedProjectIds } }, // Meetings in managed projects
+        { createdBy: userId }, // Meetings created by user
+        { hostId: userId }, // Meetings hosted by user
+        Sequelize.literal(`JSON_CONTAINS(attendees, '${userId}')`) // Meetings where user is attendee
+      ];
+
+      // Since attendees is a JSON array in SQLite/Postgres usually, we might need dialect specific query.
+      // However, seeing other code, attendees seem to be just an array of IDs.
+      // Let's rely on project association and creator/host for now to avoid complex JSON queries if not needed.
+      // If the user MUST see meetings they are attended in, we need to handle it.
+      // Let's add a safe check for attendees if possible, or fetch all and filter in memory if pagination allows.
+      // Given the pagination, we should try to filter in DB.
+
+      // Let's stick to: Projects they manage OR Meetings they created/host.
+
+    } else if (userRole === 'consultant') {
+      // Find projects where user is a member
+      const memberProjects = await require('../models').ProjectMember.findAll({
+        where: { userId: userId },
+        attributes: ['projectId']
+      });
+      const memberProjectIds = memberProjects.map(mp => mp.projectId);
+
+      where[Op.or] = [
+        { projectId: { [Op.in]: memberProjectIds } },
+        { createdBy: userId },
+        { hostId: userId },
+        Sequelize.literal(`JSON_CONTAINS(attendees, '${userId}')`) // Meetings where user is attendee
+      ];
     }
 
     // Filtrage par plage de dates
@@ -170,6 +219,46 @@ const getMeetingById = async (req, res) => {
         success: false,
         message: 'Réunion non trouvée'
       });
+    }
+
+    // Permission checks
+    const userRole = req.user.role;
+    const userId = req.user.id;
+
+    if (userRole !== 'admin') {
+      const isCreator = meeting.createdBy === userId;
+      const isHost = meeting.hostId === userId;
+      const isAttendee = meeting.attendees && meeting.attendees.includes(userId);
+
+      let hasAccess = isCreator || isHost || isAttendee;
+
+      if (!hasAccess && meeting.projectId) {
+        if (userRole === 'project_manager') {
+          // Check if manager of the project
+          // Need to fetch project details if not available
+          // meeting.project only has id, name, description, status, category
+          // We need to fetch the project to check chefProjet and createdBy
+          const project = await Project.findByPk(meeting.projectId);
+          if (project && (project.chefProjet === userId || project.createdBy === userId)) {
+            hasAccess = true;
+          }
+        } else if (userRole === 'consultant') {
+          // Check if member of the project
+          const isMember = await require('../models').ProjectMember.findOne({
+            where: { projectId: meeting.projectId, userId: userId }
+          });
+          if (isMember) {
+            hasAccess = true;
+          }
+        }
+      }
+
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          message: 'Accès non autorisé à cette réunion'
+        });
+      }
     }
 
     const meetingData = meeting.toJSON();

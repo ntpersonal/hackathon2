@@ -148,6 +148,23 @@ export const routesSection: RouteObject[] = [
       { path: 'profile', element: <MembreProfilePage /> },
     ],
   },
+  // Shared meetings routes (accessible to all authenticated users with roles)
+  {
+    path: 'meetings',
+    element: (
+      <ProtectedRoute allowedRoles={['admin', 'project_manager', 'consultant']}>
+        <DashboardLayout>
+          <Suspense fallback={renderFallback()}>
+            <Outlet />
+          </Suspense>
+        </DashboardLayout>
+      </ProtectedRoute>
+    ),
+    children: [
+      { index: true, element: <MeetingsPage /> },
+      { path: ':id/room', element: <MeetingRoomPage /> },
+    ],
+  },
   // Default redirect based on role (handled in ProtectedRoute)
   {
     index: true,

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Box,
   Button,
@@ -26,6 +26,17 @@ interface MeetingScheduleFormProps {
   onSubmit: (meetingData: any) => Promise<void>;
   projects?: Array<{ id: number; name: string }>;
   users?: Array<{ id: number; firstName: string; lastName: string; email: string }>;
+  initialValues?: {
+    id?: number;
+    title: string;
+    description: string;
+    projectId: string | number;
+    meetingDate: Dayjs;
+    duration: number;
+    location: string;
+    agenda: string;
+    attendees: number[];
+  } | null;
 }
 
 export function MeetingScheduleForm({
@@ -34,17 +45,46 @@ export function MeetingScheduleForm({
   onSubmit,
   projects = [],
   users = [],
+  initialValues,
 }: MeetingScheduleFormProps) {
   const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    projectId: '',
-    meetingDate: dayjs().add(1, 'hour'),
-    duration: 60,
-    location: '',
-    agenda: '',
-    attendees: [] as number[],
+    title: initialValues?.title || '',
+    description: initialValues?.description || '',
+    projectId: initialValues?.projectId || '',
+    meetingDate: initialValues?.meetingDate ? dayjs(initialValues.meetingDate) : dayjs().add(1, 'hour'),
+    duration: initialValues?.duration || 60,
+    location: initialValues?.location || '',
+    agenda: initialValues?.agenda || '',
+    attendees: initialValues?.attendees || [] as number[],
   });
+
+  // Update form data when initialValues change
+  useEffect(() => {
+    if (open && initialValues) {
+      setFormData({
+        title: initialValues.title,
+        description: initialValues.description,
+        projectId: initialValues.projectId,
+        meetingDate: dayjs(initialValues.meetingDate),
+        duration: initialValues.duration,
+        location: initialValues.location,
+        agenda: initialValues.agenda,
+        attendees: initialValues.attendees,
+      });
+    } else if (open && !initialValues) {
+      // Reset for new meeting
+      setFormData({
+        title: '',
+        description: '',
+        projectId: '',
+        meetingDate: dayjs().add(1, 'hour'),
+        duration: 60,
+        location: '',
+        agenda: '',
+        attendees: [],
+      });
+    }
+  }, [open, initialValues]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,7 +142,7 @@ export function MeetingScheduleForm({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle>Schedule New Meeting</DialogTitle>
+      <DialogTitle>{initialValues ? 'Edit Meeting' : 'Schedule New Meeting'}</DialogTitle>
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 2 }}>
           {error && <Alert severity="error">{error}</Alert>}
@@ -214,7 +254,7 @@ export function MeetingScheduleForm({
           Cancel
         </Button>
         <Button onClick={handleSubmit} variant="contained" disabled={loading}>
-          {loading ? 'Scheduling...' : 'Schedule Meeting'}
+          {loading ? 'Saving...' : (initialValues ? 'Save Changes' : 'Schedule Meeting')}
         </Button>
       </DialogActions>
     </Dialog>
