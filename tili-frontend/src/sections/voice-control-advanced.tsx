@@ -165,6 +165,8 @@ export function VoiceControlAdvanced({
             setShowFeedback(true);
             setTimeout(() => setShowFeedback(false), 3000);
             break;
+          default:
+            break;
         }
         return;
       }
@@ -346,7 +348,7 @@ export function VoiceControlAdvanced({
         <DialogTitle>Confirm Action</DialogTitle>
         <DialogContent>
           <Typography gutterBottom>
-            You said: <strong>"{confirmDialog.command}"</strong>
+            You said: <strong>&quot;{confirmDialog.command}&quot;</strong>
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
             This will {confirmDialog.action?.intent} {confirmDialog.action?.entity}

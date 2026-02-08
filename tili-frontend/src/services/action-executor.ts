@@ -192,8 +192,8 @@ export class ActionExecutor {
       }
 
       // Single update
-      const id = values.id;
-      if (!id) {
+      const id = Number(values.id);
+      if (!id || Number.isNaN(id)) {
         throw new Error('ID required for update operation');
       }
 
@@ -211,8 +211,8 @@ export class ActionExecutor {
 
     // DELETE operations
     if (intent === 'delete') {
-      const id = values?.id;
-      if (!id) {
+      const id = Number(values?.id);
+      if (!id || Number.isNaN(id)) {
         throw new Error('ID required for delete operation');
       }
 

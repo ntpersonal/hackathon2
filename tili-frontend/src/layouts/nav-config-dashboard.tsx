@@ -85,19 +85,9 @@ export const chefProjetNavData: NavItem[] = [
     icon: icon('ic-board'),
   },
   {
-    title: 'Milestones',
-    path: '/chefprojet/milestones',
-    icon: icon('ic-milestone'),
-  },
-  {
     title: 'Calendar',
     path: '/chefprojet/calendar',
     icon: icon('ic-calendar'),
-  },
-  {
-    title: 'Events',
-    path: '/chefprojet/events',
-    icon: icon('ic-event'),
   },
 ];
 

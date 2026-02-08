@@ -30,7 +30,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 
 // ----------------------------------------------------------------------
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 interface Document {
   id: number;
@@ -100,6 +100,7 @@ export function AdminDocumentsView() {
   });
 
   const fetchDocuments = useCallback(async () => {
+    if (!token) return;
     try {
       setLoading(true);
       const params = new URLSearchParams({
@@ -154,6 +155,10 @@ export function AdminDocumentsView() {
       setError('Please provide a title and select a file');
       return;
     }
+    if (!token) {
+      setError('Vous devez être connecté pour déposer un document.');
+      return;
+    }
 
     try {
       const formData = new FormData();
@@ -162,13 +167,17 @@ export function AdminDocumentsView() {
       formData.append('description', uploadData.description);
       formData.append('type', uploadData.type);
 
+      const headers: HeadersInit = {
+        Authorization: `Bearer ${token}`,
+      };
+
       const response = await fetch(`${API_URL}/documents`, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
         body: formData,
       });
+
+      const data = await response.json().catch(() => ({}));
 
       if (response.ok) {
         fetchDocuments();
@@ -176,7 +185,7 @@ export function AdminDocumentsView() {
         setUploadData({ title: '', description: '', type: 'other', file: null });
         setError(null);
       } else {
-        setError('Failed to upload document');
+        setError(data.message || 'Failed to upload document');
       }
     } catch (err) {
       setError('Failed to upload document');

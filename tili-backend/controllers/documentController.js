@@ -2,7 +2,6 @@ const { Document, User, Project, Meeting, Log, ProjectMember } = require('../mod
 const { Op } = require('sequelize');
 const fs = require('fs');
 const path = require('path');
-
 // Load required dependencies
 let GoogleGenerativeAI, PDFParse, mammoth;
 try {
@@ -39,6 +38,29 @@ if (GoogleGenerativeAI && process.env.GOOGLE_API_KEY) {
   }
 } else {
   console.warn('⚠️ Gemini API key not found in environment variables');
+}
+
+/** Types acceptés par le modèle (français) */
+const BACKEND_TYPES = ['rapport', 'compte_rendu_reunion', 'document_administratif', 'projet', 'recherche', 'autre'];
+
+/**
+ * Normalise le type de document : accepte les valeurs envoyées par le front (anglais) ou déjà en français.
+ * @param {string} type - type envoyé par le client (ex: project_doc, report, autre, projet)
+ * @returns {string} - type valide pour le modèle (rapport, projet, autre, etc.)
+ */
+function mapDocumentType(type) {
+  if (!type || typeof type !== 'string') return 'autre';
+  const t = type.trim().toLowerCase();
+  if (BACKEND_TYPES.includes(t)) return t;
+  const map = {
+    report: 'rapport',
+    admin_doc: 'document_administratif',
+    meeting_minutes: 'compte_rendu_reunion',
+    project_doc: 'projet',
+    research: 'recherche',
+    other: 'autre',
+  };
+  return map[t] || 'autre';
 }
 
 /**
@@ -241,11 +263,11 @@ const uploadDocument = async (req, res) => {
       }
     }
 
-    // Créer le document
+    // Créer le document (type normalisé : front peut envoyer project_doc, report, etc.)
     const document = await Document.create({
       title,
       description: description || null,
-      type: type || 'autre',
+      type: mapDocumentType(type),
       filePath: req.file.path,
       fileSize: req.file.size,
       mimeType: req.file.mimetype,
@@ -667,7 +689,7 @@ const updateDocument = async (req, res) => {
     await document.update({
       title: title !== undefined ? title : document.title,
       description: description !== undefined ? description : document.description,
-      type: type !== undefined ? type : document.type
+      type: type !== undefined ? mapDocumentType(type) : document.type
     });
 
     // Nouvelles valeurs pour le log
@@ -1239,5 +1261,7 @@ module.exports = {
   updateDocument,
   deleteDocument,
   getProjectDocuments,
-  generateDocumentSummary
+  generateDocumentSummary,
+  searchDocuments,
+  getDocumentStats
 };

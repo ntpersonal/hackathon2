@@ -16,10 +16,12 @@ const app = express();
 // MIDDLEWARES
 // ============================================
 
-// CORS
+// CORS - autoriser le header Authorization pour les requêtes authentifiées
 app.use(cors({
   origin: process.env.CORS_ORIGIN || ['http://localhost:5173', 'http://localhost:3039', 'http://localhost:3040', 'http://localhost:3000'],
-  credentials: true
+  credentials: true,
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['Content-Range', 'X-Content-Range'],
 }));
 
 // Parser JSON

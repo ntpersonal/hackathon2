@@ -5,6 +5,9 @@ export interface LlamaResponse {
   parameters?: Record<string, any>;
   route?: string;
   action?: string;
+  entity?: string;
+  values?: Record<string, any> & { id?: string; title?: string };
+  operation?: string;
   confidence?: number;
 }
 

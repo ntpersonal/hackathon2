@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, useEffect, useCallback } from 'react';
 
 import Box from '@mui/material/Box';
@@ -54,6 +55,7 @@ interface DashboardStats {
 }
 
 export function ChefProjetDashboardView() {
+  const { t } = useTranslation();
   const { token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<DashboardStats>({
@@ -100,13 +102,13 @@ export function ChefProjetDashboardView() {
       const now = new Date();
       const taskStats = {
         total: tasks.length,
-        todo: tasks.filter((t: any) => t.status === 'todo' || t.status === 'pending').length,
-        inProgress: tasks.filter((t: any) => t.status === 'in_progress' || t.status === 'in progress').length,
-        completed: tasks.filter((t: any) => t.status === 'completed' || t.status === 'done').length,
-        overdue: tasks.filter((t: any) => {
-          if (t.status === 'completed' || t.status === 'done') return false;
-          if (!t.dueDate) return false;
-          return new Date(t.dueDate) < now;
+        todo: tasks.filter((task: any) => task.status === 'todo' || task.status === 'pending').length,
+        inProgress: tasks.filter((task: any) => task.status === 'in_progress' || task.status === 'in progress').length,
+        completed: tasks.filter((task: any) => task.status === 'completed' || task.status === 'done').length,
+        overdue: tasks.filter((task: any) => {
+          if (task.status === 'completed' || task.status === 'done') return false;
+          if (!task.dueDate) return false;
+          return new Date(task.dueDate) < now;
         }).length,
       };
 

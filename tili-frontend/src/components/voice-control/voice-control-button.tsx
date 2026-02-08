@@ -7,14 +7,15 @@ import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import Fade from '@mui/material/Fade';
 import Alert from '@mui/material/Alert';
+import Tooltip from '@mui/material/Tooltip';
+import { alpha } from '@mui/material/styles';
 import Snackbar from '@mui/material/Snackbar';
 import IconButton from '@mui/material/IconButton';
-import { alpha } from '@mui/material/styles';
-import Tooltip from '@mui/material/Tooltip';
 import CircularProgress from '@mui/material/CircularProgress';
 
-import { Iconify } from 'src/components/iconify';
 import { LlamaService, type LlamaResponse } from 'src/services/llama-service';
+
+import { Iconify } from 'src/components/iconify';
 
 // ----------------------------------------------------------------------
 
@@ -49,7 +50,7 @@ export function VoiceControlButton({
     
     if (!SpeechRecognition) {
       setIsSupported(false);
-      return;
+      return undefined;
     }
 
     const recognition = new SpeechRecognition();

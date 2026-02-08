@@ -30,7 +30,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 
 // ----------------------------------------------------------------------
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 interface Document {
   id: number;
@@ -93,6 +93,7 @@ export function ChefProjetDocumentsView() {
   });
 
   const fetchProjects = useCallback(async () => {
+    if (!token) return;
     try {
       const response = await fetch(`${API_URL}/projects`, {
         headers: {
@@ -109,6 +110,7 @@ export function ChefProjetDocumentsView() {
   }, [token]);
 
   const fetchDocuments = useCallback(async () => {
+    if (!token) return;
     try {
       setLoading(true);
       const params = new URLSearchParams({
@@ -151,6 +153,10 @@ export function ChefProjetDocumentsView() {
       setError('Veuillez fournir un titre et sélectionner un fichier');
       return;
     }
+    if (!token) {
+      setError('Vous devez être connecté pour déposer un document.');
+      return;
+    }
 
     try {
       const formData = new FormData();
@@ -162,13 +168,17 @@ export function ChefProjetDocumentsView() {
         formData.append('projectId', uploadData.projectId);
       }
 
+      const headers: HeadersInit = {
+        Authorization: `Bearer ${token}`,
+      };
+
       const response = await fetch(`${API_URL}/documents`, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers,
         body: formData,
       });
+
+      const data = await response.json().catch(() => ({}));
 
       if (response.ok) {
         fetchDocuments();
@@ -176,7 +186,7 @@ export function ChefProjetDocumentsView() {
         setUploadData({ title: '', description: '', type: 'project_doc', projectId: '', file: null });
         setError(null);
       } else {
-        setError('Échec de l\'upload du document');
+        setError(data.message || 'Échec de l\'upload du document');
       }
     } catch (err) {
       setError('Échec de l\'upload du document');

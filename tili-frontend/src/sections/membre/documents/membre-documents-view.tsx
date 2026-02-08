@@ -29,7 +29,7 @@ import { Scrollbar } from 'src/components/scrollbar';
 
 // ----------------------------------------------------------------------
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 interface Document {
   id: number;
@@ -77,6 +77,7 @@ export function MembreDocumentsView() {
   const [searchQuery, setSearchQuery] = useState('');
 
   const fetchDocuments = useCallback(async () => {
+    if (!token) return;
     try {
       setLoading(true);
       const params = new URLSearchParams({

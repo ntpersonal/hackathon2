@@ -8,7 +8,9 @@ const {
   updateDocument,
   deleteDocument,
   getProjectDocuments,
-  generateDocumentSummary
+  generateDocumentSummary,
+  searchDocuments,
+  getDocumentStats
 } = require('../controllers/documentController');
 const { protect, authorize } = require('../middleware/auth');
 const upload = require('../middleware/upload');
