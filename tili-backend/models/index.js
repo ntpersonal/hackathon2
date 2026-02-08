@@ -226,6 +226,17 @@ db.Meeting.belongsTo(db.User, {
   as: 'creator'
 });
 
+// User → Meetings (host)
+db.User.hasMany(db.Meeting, {
+  foreignKey: 'hostId',
+  as: 'hostedMeetings'
+});
+
+db.Meeting.belongsTo(db.User, {
+  foreignKey: 'hostId',
+  as: 'host'
+});
+
 // User → Comments
 db.User.hasMany(db.Comment, {
   foreignKey: 'userId',

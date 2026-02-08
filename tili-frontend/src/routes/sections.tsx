@@ -51,6 +51,10 @@ export const MembreCalendarPage = lazy(() => import('src/pages/membre/calendar')
 export const MembreProfilePage = lazy(() => import('src/pages/membre/profile'));
 export const MembreScrumboardPage = lazy(() => import('src/pages/membre/scrumboard'));
 
+// Shared pages (accessible to all authenticated users)
+export const MeetingsPage = lazy(() => import('src/pages/meetings'));
+export const MeetingRoomPage = lazy(() => import('src/pages/meeting-room'));
+
 const renderFallback = () => (
   <Box
     sx={{
@@ -141,6 +145,7 @@ export const routesSection: RouteObject[] = [
       { path: 'calendar', element: <MembreCalendarPage /> },
       { path: 'profile', element: <MembreProfilePage /> },
       { path: 'scrumboard', element: <MembreScrumboardPage /> },
+      { path: 'profile', element: <MembreProfilePage /> },
     ],
   },
   // Default redirect based on role (handled in ProtectedRoute)

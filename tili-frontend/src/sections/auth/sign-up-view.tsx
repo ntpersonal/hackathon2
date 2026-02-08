@@ -284,7 +284,6 @@ export function SignUpView() {
           OR
         </Typography>
       </Divider>
-
       <Box
         sx={{
           gap: 1,

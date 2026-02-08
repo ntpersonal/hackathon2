@@ -62,6 +62,12 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.STRING(255),
       allowNull: true
     },
+    roomName: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+      unique: true,
+      comment: 'Unique room name for Jitsi Meet video conferencing'
+    },
     status: {
       type: DataTypes.ENUM('scheduled', 'in_progress', 'completed', 'cancelled'),
       allowNull: false,
@@ -94,6 +100,15 @@ module.exports = (sequelize, DataTypes) => {
         model: 'users',
         key: 'id'
       }
+    },
+    hostId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+      references: {
+        model: 'users',
+        key: 'id'
+      },
+      comment: 'User designated as the meeting host/moderator'
     }
   }, {
     tableName: 'meetings',

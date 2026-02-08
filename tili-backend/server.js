@@ -72,6 +72,7 @@ app.use('/api/comments', require('./routes/comments.routes'));
 app.use('/api/teams', require('./routes/teams.routes'));
 app.use('/api/notifications', require('./routes/notifications.routes'));
 app.use('/api/events', require('./routes/events.routes'));
+app.use('/api/tts', require('./routes/voicecraft.routes'));
 // app.use('/api/dashboard', require('./routes/dashboard.routes'));
 
 // ============================================

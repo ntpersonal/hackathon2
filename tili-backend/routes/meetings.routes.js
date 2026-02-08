@@ -6,7 +6,8 @@ const {
   createMeeting,
   updateMeeting,
   deleteMeeting,
-  getMeetingDocuments
+  getMeetingDocuments,
+  joinMeeting
 } = require('../controllers/meetingController');
 const { protect } = require('../middleware/auth');
 
@@ -51,6 +52,13 @@ router.delete('/:id', protect, deleteMeeting);
  * @access  Private
  */
 router.get('/:id/documents', protect, getMeetingDocuments);
+
+/**
+ * @route   GET /api/meetings/:id/join
+ * @desc    Rejoindre une réunion (obtenir les détails pour Jitsi)
+ * @access  Private
+ */
+router.get('/:id/join', protect, joinMeeting);
 
 module.exports = router;
 

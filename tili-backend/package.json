@@ -14,6 +14,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.73.0",
     "@google/generative-ai": "^0.24.1",
+    "axios": "^1.13.4",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^17.2.4",
@@ -24,6 +25,8 @@
     "multer": "^2.0.2",
     "mysql2": "^3.16.3",
     "pdf-parse": "^2.4.5",
+    "multer": "^2.0.2",
+    "mysql2": "^3.16.3",
     "sequelize": "^6.37.7"
   },
   "devDependencies": {

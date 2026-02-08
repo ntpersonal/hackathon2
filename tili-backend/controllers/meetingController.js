@@ -1,5 +1,19 @@
 const { Meeting, User, Project, Document, Log } = require('../models');
 const { Op } = require('sequelize');
+const crypto = require('crypto');
+
+/**
+ * Generate a unique room name for Jitsi Meet
+ * Uses maximum randomness to ensure COMPLETELY fresh rooms with no lobby history
+ * @returns {string}
+ */
+const generateRoomName = () => {
+  const timestamp = Date.now();
+  const randomStr = crypto.randomBytes(16).toString('hex'); // 16 bytes = 32 hex chars
+  const dateStr = new Date().toISOString().split('T')[0].replace(/-/g, ''); // YYYYMMDD
+  const timeStr = new Date().toISOString().split('T')[1].split('.')[0].replace(/:/g, ''); // HHMMSS
+  return `tili-${dateStr}-${timeStr}-${timestamp}-${randomStr}`;
+};
 
 /**
  * @desc    Récupérer toutes les réunions
@@ -14,41 +28,13 @@ const getAllMeetings = async (req, res) => {
       startDate,
       endDate,
       page = 1,
-      limit = 10,
+      limit = 100,
       sortBy = 'meetingDate',
-      order = 'ASC'
+      order = 'DESC'
     } = req.query;
 
     // Construire les conditions de filtrage
     const where = {};
-
-    // Filter by role: project_manager should only see meetings from their projects
-    if (req.user.role === 'project_manager') {
-      const { Project } = require('../models');
-      // Get projects where user is chef de projet
-      const userProjects = await Project.findAll({
-        where: {
-          [Op.or]: [
-            { chefProjet: req.user.id },
-            { createdBy: req.user.id }
-          ]
-        },
-        attributes: ['id']
-      });
-      const projectIds = userProjects.map(p => p.id);
-
-      if (projectIds.length > 0) {
-        where.projectId = { [Op.in]: projectIds };
-      } else {
-        // No projects found, return empty
-        where.id = -1;
-      }
-    }
-    // Consultants should only see meetings they're invited to
-    else if (req.user.role === 'consultant') {
-      where.attendees = { [Op.contains]: [req.user.id] };
-    }
-    // Admin sees all meetings (no additional filter)
 
     if (status) {
       where.status = status;
@@ -86,6 +72,12 @@ const getAllMeetings = async (req, res) => {
           required: false
         },
         {
+          model: User,
+          as: 'host',
+          attributes: ['id', 'firstName', 'lastName', 'email'],
+          required: false
+        },
+        {
           model: Project,
           as: 'project',
           attributes: ['id', 'name', 'status'],
@@ -100,17 +92,15 @@ const getAllMeetings = async (req, res) => {
         const meetingData = meeting.toJSON();
 
         // Récupérer les informations complètes des attendees
-        // Handle attendees that might be null, undefined, or not an array
-        const attendeesList = Array.isArray(meetingData.attendees) ? meetingData.attendees : [];
-        if (attendeesList.length > 0) {
+        if (meetingData.attendees && Array.isArray(meetingData.attendees) && meetingData.attendees.length > 0) {
           try {
             const attendeesInfo = await User.findAll({
-              where: { id: { [Op.in]: attendeesList } },
+              where: { id: { [Op.in]: meetingData.attendees } },
               attributes: ['id', 'firstName', 'lastName', 'email']
             });
             meetingData.attendeesInfo = attendeesInfo;
           } catch (err) {
-            console.error('Error fetching attendees info:', err);
+            console.error('Error fetching attendees:', err);
             meetingData.attendeesInfo = [];
           }
         } else {
@@ -137,7 +127,7 @@ const getAllMeetings = async (req, res) => {
 
   } catch (error) {
     console.error('Erreur lors de la récupération des réunions:', error);
-    console.error('Error stack:', error.stack);
+    console.error('Stack trace:', error.stack);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la récupération des réunions',
@@ -276,10 +266,12 @@ const createMeeting = async (req, res) => {
       meetingDate,
       duration: duration || null,
       location: location || null,
+      roomName: generateRoomName(),
       agenda: agenda || null,
       attendees: validatedAttendees,
       status: 'scheduled',
-      createdBy: req.user.id
+      createdBy: req.user.id,
+      hostId: req.user.id // Creator is the default host
     });
 
     // Logger l'action
@@ -588,11 +580,98 @@ const getMeetingDocuments = async (req, res) => {
   }
 };
 
+/**
+ * @desc    Rejoindre une réunion (obtenir les détails pour Jitsi)
+ * @route   GET /api/meetings/:id/join
+ * @access  Private
+ */
+const joinMeeting = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const meeting = await Meeting.findByPk(id, {
+      include: [
+        {
+          model: User,
+          as: 'creator',
+          attributes: ['id', 'firstName', 'lastName', 'email']
+        },
+        {
+          model: Project,
+          as: 'project',
+          attributes: ['id', 'name']
+        }
+      ]
+    });
+
+    if (!meeting) {
+      return res.status(404).json({
+        success: false,
+        message: 'Réunion non trouvée'
+      });
+    }
+
+    // Vérifier si l'utilisateur est autorisé à rejoindre
+    const isCreator = meeting.createdBy === req.user.id;
+    const isHost = meeting.hostId === req.user.id;
+    const isAttendee = meeting.attendees && meeting.attendees.includes(req.user.id);
+
+    if (!isCreator && !isHost && !isAttendee) {
+      return res.status(403).json({
+        success: false,
+        message: 'Vous n\'êtes pas autorisé à rejoindre cette réunion'
+      });
+    }
+
+    // Déterminer si l'utilisateur est le modérateur (host)
+    // Le host désigné est toujours modérateur
+    const isModerator = isHost || isCreator;
+
+    // Mettre à jour le statut si la réunion est programmée
+    if (meeting.status === 'scheduled') {
+      await meeting.update({ status: 'in_progress' });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        meeting: {
+          id: meeting.id,
+          title: meeting.title,
+          roomName: meeting.roomName,
+          meetingDate: meeting.meetingDate,
+          duration: meeting.duration,
+          status: meeting.status,
+          creator: meeting.creator,
+          project: meeting.project
+        },
+        user: {
+          id: req.user.id,
+          displayName: `${req.user.firstName} ${req.user.lastName}`,
+          email: req.user.email,
+          isModerator: isModerator,
+          isCreator: isCreator,
+          isHost: isHost
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la tentative de rejoindre la réunion:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur lors de la tentative de rejoindre la réunion'
+    });
+  }
+};
+
 module.exports = {
   getAllMeetings,
   getMeetingById,
   createMeeting,
   updateMeeting,
   deleteMeeting,
-  getMeetingDocuments
+  getMeetingDocuments,
+  joinMeeting
 };
+

@@ -11,6 +11,8 @@ import { useAuth } from 'src/contexts';
 import { _langs } from 'src/_mock';
 
 import { VoiceControlButton } from 'src/components/voice-control';
+import { _notifications } from 'src/_mock';
+import { ReadPageButton } from 'src/components/accessibility';
 
 import { NavMobile, NavDesktop } from './nav';
 import { layoutClasses } from '../core/classes';
@@ -30,7 +32,6 @@ import { NotificationPopover } from 'src/components/notifications/notification-p
 import type { MainSectionProps } from '../core/main-section';
 import type { HeaderSectionProps } from '../core/header-section';
 import type { LayoutSectionProps } from '../core/layout-section';
-
 
 // ----------------------------------------------------------------------
 
@@ -142,6 +143,9 @@ export function DashboardLayout({
 
       {/* Voice Control Button - Available for consultant and project_manager */}
       {(user?.role === 'consultant' || user?.role === 'project_manager') && <VoiceControlButton />}
+      
+      {/** Accessibility: Read Page Aloud Button */}
+      <ReadPageButton />
     </LayoutSection>
   );
 }

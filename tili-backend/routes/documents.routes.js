@@ -37,6 +37,13 @@ router.get('/stats', protect, authorize('admin', 'lead'), getDocumentStats);
 router.get('/', protect, getAllDocuments);
 
 /**
+ * @route   GET /api/documents/:id
+ * @desc    Récupérer un document par ID
+ * @access  Private
+ */
+router.get('/:id', protect, getDocumentById);
+
+/**
  * @route   POST /api/documents
  * @desc    Upload un document
  * @access  Private
@@ -85,5 +92,12 @@ router.put('/:id', protect, updateDocument);
  * @query   permanent=true (optionnel pour suppression physique)
  */
 router.delete('/:id', protect, deleteDocument);
+
+/**
+ * @route   GET /api/documents/project/:projectId
+ * @desc    Récupérer tous les documents d'un projet
+ * @access  Private
+ */
+router.get('/project/:projectId', protect, getProjectDocuments);
 
 module.exports = router;
