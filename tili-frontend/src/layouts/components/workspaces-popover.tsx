@@ -100,6 +100,7 @@ export function WorkspacesPopover({ sx, ...other }: WorkspacesPopoverProps) {
     return (
       <ButtonBase
         disableRipple
+        onClick={handleCreateTeam}
         sx={{
           pl: 2,
           py: 3,
@@ -109,16 +110,24 @@ export function WorkspacesPopover({ sx, ...other }: WorkspacesPopoverProps) {
           borderRadius: 1.5,
           textAlign: 'left',
           justifyContent: 'flex-start',
-          bgcolor: (theme) => varAlpha(theme.vars.palette.grey['500Channel'], 0.08),
+          bgcolor: (theme) => varAlpha(theme.vars.palette.warning['mainChannel'], 0.16),
+          '&:hover': {
+            bgcolor: (theme) => varAlpha(theme.vars.palette.warning['mainChannel'], 0.24),
+          },
           ...sx,
         }}
         {...other}
       >
+        <Iconify icon="mingcute:add-line" width={24} sx={{ color: 'warning.main' }} />
         <Box sx={{ flexGrow: 1 }}>
-          <Typography variant="body2" color="text.secondary">
-            No teams available
+          <Typography variant="body2" fontWeight="fontWeightSemiBold" color="warning.main">
+            Create Your Team
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            Click to get started
           </Typography>
         </Box>
+        <Iconify width={16} icon="eva:arrow-ios-forward-fill" sx={{ color: 'warning.main' }} />
       </ButtonBase>
     );
   }

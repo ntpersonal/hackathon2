@@ -1,1 +1,1 @@
-export { DocumentsManagementView } from './documents-management-view';
+export { ChefProjetDocumentsView } from './chefprojet-documents-view';

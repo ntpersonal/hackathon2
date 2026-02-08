@@ -32,8 +32,8 @@ export const AdminProfilePage = lazy(() => import('src/pages/admin/profile'));
 export const ChefProjetDashboardPage = lazy(() => import('src/pages/chefprojet/dashboard'));
 export const ChefProjetTeamPage = lazy(() => import('src/pages/chefprojet/team'));
 export const ChefProjetProjectsPage = lazy(() => import('src/pages/chefprojet/projects'));
-export const ChefProjetDocumentsPage = lazy(() => import('src/pages/chefprojet/documents'));
 export const ChefProjetTasksPage = lazy(() => import('src/pages/chefprojet/tasks'));
+export const ChefProjetDocumentsPage = lazy(() => import('src/pages/chefprojet/documents'));
 export const ChefProjetMeetingsPage = lazy(() => import('src/pages/chefprojet/meetings'));
 export const ChefProjetScrumboardPage = lazy(() => import('src/pages/chefprojet/scrumboard'));
 export const ChefProjetCalendarPage = lazy(() => import('src/pages/chefprojet/calendar'));
@@ -43,9 +43,9 @@ export const ChefProjetProfilePage = lazy(() => import('src/pages/chefprojet/pro
 
 // Membre pages
 export const MembreDashboardPage = lazy(() => import('src/pages/membre/dashboard'));
-export const MembreDocumentsPage = lazy(() => import('src/pages/membre/documents'));
 export const MembreMeetingsPage = lazy(() => import('src/pages/membre/meetings'));
 export const MembreTasksPage = lazy(() => import('src/pages/membre/tasks'));
+export const MembreDocumentsPage = lazy(() => import('src/pages/membre/documents'));
 export const MembreInvitationsPage = lazy(() => import('src/pages/membre/invitations'));
 export const MembreCalendarPage = lazy(() => import('src/pages/membre/calendar'));
 export const MembreProfilePage = lazy(() => import('src/pages/membre/profile'));
@@ -110,8 +110,8 @@ export const routesSection: RouteObject[] = [
       { index: true, element: <ChefProjetDashboardPage /> },
       { path: 'team', element: <ChefProjetTeamPage /> },
       { path: 'projects', element: <ChefProjetProjectsPage /> },
-      { path: 'documents', element: <ChefProjetDocumentsPage /> },
       { path: 'tasks', element: <ChefProjetTasksPage /> },
+      { path: 'documents', element: <ChefProjetDocumentsPage /> },
       { path: 'meetings', element: <ChefProjetMeetingsPage /> },
       { path: 'scrumboard', element: <ChefProjetScrumboardPage /> },
       { path: 'calendar', element: <ChefProjetCalendarPage /> },
@@ -134,9 +134,9 @@ export const routesSection: RouteObject[] = [
     ),
     children: [
       { index: true, element: <MembreDashboardPage /> },
-      { path: 'documents', element: <MembreDocumentsPage /> },
       { path: 'meetings', element: <MembreMeetingsPage /> },
       { path: 'tasks', element: <MembreTasksPage /> },
+      { path: 'documents', element: <MembreDocumentsPage /> },
       { path: 'invitations', element: <MembreInvitationsPage /> },
       { path: 'calendar', element: <MembreCalendarPage /> },
       { path: 'profile', element: <MembreProfilePage /> },

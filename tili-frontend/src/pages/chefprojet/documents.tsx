@@ -1,15 +1,15 @@
 import { CONFIG } from 'src/config-global';
 
-import { DocumentsManagementView } from 'src/sections/chefprojet/documents';
+import { ChefProjetDocumentsView } from 'src/sections/chefprojet/documents';
 
 // ----------------------------------------------------------------------
 
-export default function DocumentsManagementPage() {
+export default function ChefProjetDocumentsPage() {
   return (
     <>
-      <title>{`Documents - ${CONFIG.appName}`}</title>
+      <title>{`Mes Documents - ${CONFIG.appName}`}</title>
 
-      <DocumentsManagementView />
+      <ChefProjetDocumentsView />
     </>
   );
 }

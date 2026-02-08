@@ -8,10 +8,7 @@ const {
   updateDocument,
   deleteDocument,
   getProjectDocuments,
-  getDocumentVersions,
-  createDocumentVersion,
-  searchDocuments,
-  getDocumentStats
+  generateDocumentSummary
 } = require('../controllers/documentController');
 const { protect, authorize } = require('../middleware/auth');
 const upload = require('../middleware/upload');
@@ -38,27 +35,6 @@ router.get('/stats', protect, authorize('admin', 'lead'), getDocumentStats);
 router.get('/', protect, getAllDocuments);
 
 /**
- * @route   GET /api/documents/project/:projectId
- * @desc    Récupérer tous les documents d'un projet
- * @access  Private
- */
-router.get('/project/:projectId', protect, getProjectDocuments);
-
-/**
- * @route   GET /api/documents/:id
- * @desc    Récupérer un document par ID
- * @access  Private
- */
-router.get('/:id', protect, getDocumentById);
-
-/**
- * @route   GET /api/documents/:id/versions
- * @desc    Récupérer l'historique des versions d'un document
- * @access  Private
- */
-router.get('/:id/versions', protect, getDocumentVersions);
-
-/**
  * @route   POST /api/documents
  * @desc    Upload un document
  * @access  Private
@@ -66,11 +42,11 @@ router.get('/:id/versions', protect, getDocumentVersions);
 router.post('/', protect, upload.single('file'), uploadDocument);
 
 /**
- * @route   POST /api/documents/:id/versions
- * @desc    Créer une nouvelle version d'un document
+ * @route   GET /api/documents/project/:projectId
+ * @desc    Récupérer tous les documents d'un projet
  * @access  Private
  */
-router.post('/:id/versions', protect, upload.single('file'), createDocumentVersion);
+router.get('/project/:projectId', protect, getProjectDocuments);
 
 /**
  * @route   GET /api/documents/:id/download
@@ -78,6 +54,20 @@ router.post('/:id/versions', protect, upload.single('file'), createDocumentVersi
  * @access  Private
  */
 router.get('/:id/download', protect, downloadDocument);
+
+/**
+ * @route   POST /api/documents/:id/generate-summary
+ * @desc    Générer ou regénérer le résumé AI pour un document
+ * @access  Private
+ */
+router.post('/:id/generate-summary', protect, generateDocumentSummary);
+
+/**
+ * @route   GET /api/documents/:id
+ * @desc    Récupérer un document par ID
+ * @access  Private
+ */
+router.get('/:id', protect, getDocumentById);
 
 /**
  * @route   PUT /api/documents/:id

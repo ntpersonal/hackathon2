@@ -1,15 +1,15 @@
 import { CONFIG } from 'src/config-global';
 
-import { DocumentsManagementView } from 'src/sections/membre/documents';
+import { MembreDocumentsView } from 'src/sections/membre/documents';
 
 // ----------------------------------------------------------------------
 
-export default function DocumentsManagementPage() {
+export default function MembreDocumentsPage() {
   return (
     <>
-      <title>{`Documents - ${CONFIG.appName}`}</title>
+      <title>{`Bibliothèque de Documents - ${CONFIG.appName}`}</title>
 
-      <DocumentsManagementView />
+      <MembreDocumentsView />
     </>
   );
 }

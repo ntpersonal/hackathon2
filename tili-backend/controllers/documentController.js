@@ -3,6 +3,162 @@ const { Op } = require('sequelize');
 const fs = require('fs');
 const path = require('path');
 
+// Load required dependencies
+let GoogleGenerativeAI, PDFParse, mammoth;
+try {
+  const { GoogleGenerativeAI: GeminiAI } = require('@google/generative-ai');
+  GoogleGenerativeAI = GeminiAI;
+  
+  // pdf-parse v2.x - extract the PDFParse class
+  const pdfParseModule = require('pdf-parse');
+  PDFParse = pdfParseModule.PDFParse;
+  
+  mammoth = require('mammoth');
+  
+  console.log('AI dependencies loaded successfully:', {
+    GoogleGenerativeAI: !!GoogleGenerativeAI,
+    PDFParse: typeof PDFParse,
+    mammoth: !!mammoth
+  });
+} catch (error) {
+  console.warn('AI dependencies not installed. AI summarization will be disabled.', error.message);
+}
+
+// Initialize Gemini client
+let genAI, model;
+if (GoogleGenerativeAI && process.env.GOOGLE_API_KEY) {
+  try {
+    genAI = new GoogleGenerativeAI(process.env.GOOGLE_API_KEY);
+    
+    // ✅ Use the correct model name for your API key
+    const modelName = 'gemini-2.5-flash';
+    model = genAI.getGenerativeModel({ model: modelName });
+    console.log('✅ Gemini AI initialized successfully with model:', modelName);
+  } catch (error) {
+    console.error('❌ Failed to initialize Gemini:', error.message);
+  }
+} else {
+  console.warn('⚠️ Gemini API key not found in environment variables');
+}
+
+/**
+ * Extract text from different file types
+ */
+const extractTextFromFile = async (filePath, mimeType) => {
+  try {
+    console.log('Extracting text from file:', { filePath, mimeType });
+    
+    // Check if file exists
+    if (!fs.existsSync(filePath)) {
+      console.error('File does not exist:', filePath);
+      return null;
+    }
+    
+    // Check if libraries are loaded
+    console.log('Libraries available:', { PDFParse: typeof PDFParse, mammoth: !!mammoth });
+    
+    // PDF files
+    if (mimeType === 'application/pdf') {
+      if (!PDFParse) {
+        console.error('PDFParse not available');
+        return null;
+      }
+      console.log('Processing PDF file...');
+      const dataBuffer = fs.readFileSync(filePath);
+      console.log('PDF buffer size:', dataBuffer.length);
+      
+      // ✅ pdf-parse v2.x: Create instance and call getText()
+      const parser = new PDFParse({ data: dataBuffer });
+      const result = await parser.getText();
+      console.log('PDF text extracted, length:', result.text.length);
+      return result.text;
+    }
+    
+    // Word documents (.docx)
+    if (mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+      if (!mammoth) {
+        console.error('mammoth library not loaded');
+        return null;
+      }
+      console.log('Processing DOCX file...');
+      const result = await mammoth.extractRawText({ path: filePath });
+      console.log('DOCX text extracted, length:', result.value.length);
+      return result.value;
+    }
+    
+    // Text files
+    if (mimeType === 'text/plain' || mimeType === 'text/markdown') {
+      console.log('Processing text file...');
+      const text = fs.readFileSync(filePath, 'utf8');
+      console.log('Text file extracted, length:', text.length);
+      return text;
+    }
+    
+    console.log('Unsupported mime type:', mimeType);
+    return null;
+  } catch (error) {
+    console.error('Error extracting text:', error);
+    return null;
+  }
+};
+
+/**
+ * Generate AI summary using Gemini
+ */
+const generateAISummary = async (text, documentType) => {
+  try {
+    if (!model) {
+      console.warn('Gemini model not initialized');
+      return null;
+    }
+
+    if (!text || text.trim().length === 0) {
+      console.warn('No text provided for summarization');
+      return null;
+    }
+
+    // Truncate text if too long (Gemini has a 30k token limit for gemini-pro)
+    const maxLength = 100000;
+    const truncatedText = text.length > maxLength ? text.substring(0, maxLength) : text;
+
+    console.log('Generating AI summary for document type:', documentType);
+    console.log('Text length:', text.length, 'Truncated length:', truncatedText.length);
+
+    const prompt = `Analysez ce document de type "${documentType}" et créez un résumé COURT et CONCIS adapté pour une lecture vocale (maximum 150 mots).
+
+Le résumé doit inclure:
+1. L'objectif principal du document (1 phrase)
+2. Les 3-4 points clés les plus importants
+3. Les dates ou échéances critiques (si présentes)
+4. Une conclusion brève
+
+Utilisez un langage simple et fluide, facile à lire à voix haute.
+
+Document:
+${truncatedText}`;
+
+    const result = await model.generateContent(prompt);
+    const response = await result.response;
+    const summary = response.text();
+    
+    console.log('AI summary generated, length:', summary.length);
+    
+    return {
+      summary,
+      wordCount: text.split(/\s+/).length,
+      generatedAt: new Date().toISOString()
+    };
+  } catch (error) {
+    console.error('Error generating AI summary:', error);
+    console.error('Error details:', {
+      message: error.message,
+      status: error.status,
+      type: error.type
+    });
+    return null;
+  }
+};
+
 /**
  * @desc    Upload un document
  * @route   POST /api/documents
@@ -18,11 +174,10 @@ const uploadDocument = async (req, res) => {
       });
     }
 
-    const { title, description, type, projectId, meetingId, tags, accessLevel } = req.body;
+    const { title, description, type, projectId, meetingId, generateSummary = 'true' } = req.body;
 
     // Validation des champs requis
     if (!title) {
-      // Supprimer le fichier uploadé si validation échoue
       fs.unlinkSync(req.file.path);
       return res.status(400).json({
         success: false,
@@ -34,7 +189,6 @@ const uploadDocument = async (req, res) => {
     if (projectId) {
       const project = await Project.findByPk(projectId);
       if (!project) {
-        // Supprimer le fichier uploadé si validation échoue
         fs.unlinkSync(req.file.path);
         return res.status(404).json({
           success: false,
@@ -65,7 +219,6 @@ const uploadDocument = async (req, res) => {
     if (meetingId) {
       const meeting = await Meeting.findByPk(meetingId);
       if (!meeting) {
-        // Supprimer le fichier uploadé si validation échoue
         fs.unlinkSync(req.file.path);
         return res.status(404).json({
           success: false,
@@ -74,13 +227,17 @@ const uploadDocument = async (req, res) => {
       }
     }
 
-    // Parser les tags si fournis
-    let parsedTags = [];
-    if (tags) {
+    // Extract text and generate summary if requested
+    let aiSummary = null;
+    if (generateSummary === 'true' && model) {
       try {
-        parsedTags = typeof tags === 'string' ? JSON.parse(tags) : tags;
-      } catch (e) {
-        parsedTags = [];
+        const extractedText = await extractTextFromFile(req.file.path, req.file.mimetype);
+        if (extractedText) {
+          aiSummary = await generateAISummary(extractedText, type || 'other');
+        }
+      } catch (summaryError) {
+        console.error('Error during summarization:', summaryError);
+        // Continue without summary - don't fail the upload
       }
     }
 
@@ -96,16 +253,13 @@ const uploadDocument = async (req, res) => {
       meetingId: meetingId || null,
       uploadedBy: req.user.id,
       isArchived: false,
-      version: 1,
-      parentDocumentId: null,
-      tags: parsedTags,
-      accessLevel: accessLevel || 'project'
+      aiSummary: aiSummary
     });
 
     // Logger l'action
     await Log.create({
       action: 'UPLOAD_DOCUMENT',
-      description: `Document uploadé: ${document.title}`,
+      description: `Document uploadé: ${document.title}${aiSummary ? ' (avec résumé AI)' : ''}`,
       entityType: 'document',
       entityId: document.id,
       oldValue: null,
@@ -114,7 +268,8 @@ const uploadDocument = async (req, res) => {
         type: document.type,
         fileSize: document.fileSize,
         projectId: document.projectId,
-        meetingId: document.meetingId
+        meetingId: document.meetingId,
+        hasSummary: !!aiSummary
       },
       performedBy: req.user.id,
       ipAddress: req.ip,
@@ -158,6 +313,119 @@ const uploadDocument = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Erreur lors de l\'upload du document'
+    });
+  }
+};
+
+/**
+ * @desc    Générer ou regénérer le résumé AI pour un document existant
+ * @route   POST /api/documents/:id/generate-summary
+ * @access  Private
+ */
+const generateDocumentSummary = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Check if Gemini is available
+    if (!model) {
+      console.error('Gemini model not initialized. API Key:', process.env.GOOGLE_API_KEY ? 'Present' : 'Missing');
+      return res.status(503).json({
+        success: false,
+        message: 'Service de résumé AI non disponible. Veuillez configurer GOOGLE_API_KEY.'
+      });
+    }
+
+    const document = await Document.findByPk(id);
+
+    if (!document) {
+      return res.status(404).json({
+        success: false,
+        message: 'Document non trouvé'
+      });
+    }
+
+    console.log('Document found:', {
+      id: document.id,
+      title: document.title,
+      mimeType: document.mimeType,
+      filePath: document.filePath
+    });
+
+    // Check if file exists
+    if (!fs.existsSync(document.filePath)) {
+      console.error('File not found at path:', document.filePath);
+      return res.status(404).json({
+        success: false,
+        message: 'Fichier non trouvé sur le serveur'
+      });
+    }
+
+    console.log('File exists, attempting to extract text...');
+
+    // Extract text from file
+    const extractedText = await extractTextFromFile(document.filePath, document.mimeType);
+
+    if (!extractedText) {
+      console.error('Failed to extract text. MimeType:', document.mimeType);
+      return res.status(400).json({
+        success: false,
+        message: `Impossible d'extraire le texte de ce type de fichier (${document.mimeType}). Types supportés: PDF (application/pdf), DOCX (application/vnd.openxmlformats-officedocument.wordprocessingml.document), TXT (text/plain)`
+      });
+    }
+
+    console.log('Text extracted successfully, length:', extractedText.length);
+
+    // Generate AI summary
+    const aiSummary = await generateAISummary(extractedText, document.type);
+
+    if (!aiSummary) {
+      console.error('Failed to generate AI summary');
+      return res.status(500).json({
+        success: false,
+        message: 'Erreur lors de la génération du résumé'
+      });
+    }
+
+    console.log('AI summary generated successfully');
+
+    // Update document with AI summary
+    await document.update({
+      aiSummary: aiSummary
+    });
+
+    // Log the action
+    await Log.create({
+      action: 'GENERATE_AI_SUMMARY',
+      description: `Résumé AI généré pour: ${document.title}`,
+      entityType: 'document',
+      entityId: document.id,
+      oldValue: null,
+      newValue: { hasSummary: true },
+      performedBy: req.user.id,
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+      timestamp: new Date()
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Résumé AI généré avec succès',
+      data: { 
+        summary: aiSummary,
+        document: {
+          id: document.id,
+          title: document.title,
+          type: document.type
+        }
+      }
+    });
+
+  } catch (error) {
+    console.error('Erreur lors de la génération du résumé:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur lors de la génération du résumé',
+      error: error.message
     });
   }
 };
@@ -605,7 +873,8 @@ const getProjectDocuments = async (req, res) => {
         research: documents.filter(d => d.type === 'research').length,
         other: documents.filter(d => d.type === 'other').length
       },
-      totalSize: documents.reduce((sum, d) => sum + (d.fileSize || 0), 0)
+      totalSize: documents.reduce((sum, d) => sum + (d.fileSize || 0), 0),
+      withSummary: documents.filter(d => d.aiSummary).length
     };
 
     res.status(200).json({
@@ -970,8 +1239,5 @@ module.exports = {
   updateDocument,
   deleteDocument,
   getProjectDocuments,
-  getDocumentVersions,
-  createDocumentVersion,
-  searchDocuments,
-  getDocumentStats
+  generateDocumentSummary
 };
