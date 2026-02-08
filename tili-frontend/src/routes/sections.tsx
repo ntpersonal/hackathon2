@@ -27,6 +27,7 @@ export const AdminScrumboardPage = lazy(() => import('src/pages/admin/scrumboard
 export const AdminCalendarPage = lazy(() => import('src/pages/admin/calendar'));
 export const AdminEventsPage = lazy(() => import('src/pages/admin/events'));
 export const AdminProfilePage = lazy(() => import('src/pages/admin/profile'));
+export const AdminSettingsPage = lazy(() => import('src/pages/admin/settings'));
 
 // Chef de projet pages
 export const ChefProjetDashboardPage = lazy(() => import('src/pages/chefprojet/dashboard'));
@@ -40,6 +41,7 @@ export const ChefProjetCalendarPage = lazy(() => import('src/pages/chefprojet/ca
 export const ChefProjetEventsPage = lazy(() => import('src/pages/chefprojet/events'));
 export const ChefProjetMilestonesPage = lazy(() => import('src/pages/chefprojet/milestones'));
 export const ChefProjetProfilePage = lazy(() => import('src/pages/chefprojet/profile'));
+export const ChefProjetSettingsPage = lazy(() => import('src/pages/chefprojet/settings'));
 
 // Membre pages
 export const MembreDashboardPage = lazy(() => import('src/pages/membre/dashboard'));
@@ -50,6 +52,7 @@ export const MembreInvitationsPage = lazy(() => import('src/pages/membre/invitat
 export const MembreCalendarPage = lazy(() => import('src/pages/membre/calendar'));
 export const MembreProfilePage = lazy(() => import('src/pages/membre/profile'));
 export const MembreScrumboardPage = lazy(() => import('src/pages/membre/scrumboard'));
+export const MembreSettingsPage = lazy(() => import('src/pages/membre/settings'));
 
 // Shared pages (accessible to all authenticated users)
 export const MeetingsPage = lazy(() => import('src/pages/meetings'));
@@ -96,6 +99,7 @@ export const routesSection: RouteObject[] = [
       { path: 'calendar', element: <AdminCalendarPage /> },
       { path: 'events', element: <AdminEventsPage /> },
       { path: 'profile', element: <AdminProfilePage /> },
+      { path: 'settings', element: <AdminSettingsPage /> },
     ],
   },
   // Chef de projet routes
@@ -122,6 +126,7 @@ export const routesSection: RouteObject[] = [
       { path: 'events', element: <ChefProjetEventsPage /> },
       { path: 'milestones', element: <ChefProjetMilestonesPage /> },
       { path: 'profile', element: <ChefProjetProfilePage /> },
+      { path: 'settings', element: <ChefProjetSettingsPage /> },
     ],
   },
   // Membre routes
@@ -145,7 +150,7 @@ export const routesSection: RouteObject[] = [
       { path: 'calendar', element: <MembreCalendarPage /> },
       { path: 'profile', element: <MembreProfilePage /> },
       { path: 'scrumboard', element: <MembreScrumboardPage /> },
-      { path: 'profile', element: <MembreProfilePage /> },
+      { path: 'settings', element: <MembreSettingsPage /> },
     ],
   },
   // Shared meetings routes (accessible to all authenticated users with roles)

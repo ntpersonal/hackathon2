@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Box, CircularProgress, Alert } from '@mui/material';
+import { useRef, useState, useEffect } from 'react';
+
+import { Box, Alert, CircularProgress } from '@mui/material';
 
 declare global {
   interface Window {

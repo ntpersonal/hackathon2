@@ -31,7 +31,8 @@ import { Iconify } from 'src/components/iconify';
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
 interface CalendarEvent {
-  id: number;
+  id: number | string;
+  originalId?: number;
   title: string;
   description?: string;
   startDate: string;
@@ -40,9 +41,12 @@ interface CalendarEvent {
   color: string;
   location?: string;
   eventType: 'meeting' | 'deadline' | 'reminder' | 'other';
-  createdBy: number;
+  createdBy?: number;
   teamId?: number;
   projectId?: number;
+  // Specific fields for derived events
+  status?: string;
+  priority?: string;
   creator?: {
     id: number;
     firstName: string;
@@ -56,6 +60,7 @@ interface CalendarEvent {
     id: number;
     name: string;
   };
+  attendees?: any[];
 }
 
 const eventTypeColors = {
@@ -103,28 +108,85 @@ export function DynamicCalendarView({ readOnly = false }: DynamicCalendarViewPro
   const isChefProjet = user?.role === 'project_manager' || user?.role === 'admin';
   const canEdit = !readOnly && (isAdmin || isChefProjet);
 
-  // Fetch events
+  // Fetch events, tasks, and meetings
   const fetchEvents = useCallback(async () => {
     if (!token) return;
-    
+
     try {
       setLoading(true);
-      const response = await fetch(`${API_URL}/events`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await response.json();
-      if (data.success) {
-        setEvents(data.data.events);
+
+      const [eventsRes, tasksRes, meetingsRes] = await Promise.all([
+        fetch(`${API_URL}/events`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_URL}/tasks`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_URL}/meetings`, { headers: { Authorization: `Bearer ${token}` } })
+      ]);
+
+      const eventsData = await eventsRes.json();
+      const tasksData = await tasksRes.json();
+      const meetingsData = await meetingsRes.json();
+
+      let allEvents: CalendarEvent[] = [];
+
+      // Process Events
+      if (eventsData.success) {
+        allEvents = [...eventsData.data.events];
       }
+
+      // Process Tasks
+      if (tasksData.success) {
+        const tasks = tasksData.data.tasks.map((task: any) => ({
+          id: `task-${task.id}`, // specific ID format to avoid collision
+          originalId: task.id,
+          title: `Task: ${task.taskName}`,
+          description: task.description,
+          startDate: task.dueDate || new Date().toISOString(),
+          endDate: task.dueDate || new Date().toISOString(),
+          allDay: true,
+          color: eventTypeColors.deadline, // Red/Orange for tasks
+          location: '',
+          eventType: 'deadline',
+          status: task.status,
+          priority: task.priority,
+          project: task.project
+        }));
+        allEvents = [...allEvents, ...tasks];
+      }
+
+      // Process Meetings
+      if (meetingsData.success) {
+        const meetings = meetingsData.data.meetings.map((meeting: any) => {
+          const start = new Date(meeting.meetingDate);
+          const end = new Date(start.getTime() + meeting.duration * 60000);
+
+          return {
+            id: `meeting-${meeting.id}`, // specific ID format
+            originalId: meeting.id,
+            title: `Meeting: ${meeting.title}`,
+            description: meeting.description,
+            startDate: start.toISOString(),
+            endDate: end.toISOString(),
+            allDay: false,
+            color: eventTypeColors.meeting, // Blue/Purple for meetings
+            location: meeting.location || meeting.roomName || 'Online',
+            eventType: 'meeting',
+            attendees: meeting.attendeesInfo,
+            project: meeting.project,
+            creator: meeting.creator
+          };
+        });
+        allEvents = [...allEvents, ...meetings];
+      }
+
+      setEvents(allEvents);
     } catch (error) {
-      console.error('Error fetching events:', error);
-      setSnackbar({ open: true, message: 'Error loading events', severity: 'error' });
+      console.error('Error fetching calendar data:', error);
+      setSnackbar({ open: true, message: 'Error loading calendar data', severity: 'error' });
     } finally {
       setLoading(false);
     }
   }, [token]);
 
-  // Fetch teams and projects
+  // Fetch teams and projects (standalone just for the add form)
   const fetchTeamsAndProjects = useCallback(async () => {
     if (!token) return;
 
@@ -225,7 +287,7 @@ export function DynamicCalendarView({ readOnly = false }: DynamicCalendarViewPro
     } else {
       setEditingEvent(null);
       const now = new Date();
-      const startDate = selectedDate 
+      const startDate = selectedDate
         ? new Date(currentDate.getFullYear(), currentDate.getMonth(), selectedDate, 10, 0)
         : now;
       const endDate = new Date(startDate.getTime() + 60 * 60 * 1000); // +1 hour
@@ -259,10 +321,10 @@ export function DynamicCalendarView({ readOnly = false }: DynamicCalendarViewPro
     }
 
     try {
-      const url = editingEvent 
+      const url = editingEvent
         ? `${API_URL}/events/${editingEvent.id}`
         : `${API_URL}/events`;
-      
+
       const method = editingEvent ? 'PUT' : 'POST';
 
       const response = await fetch(url, {
@@ -281,10 +343,10 @@ export function DynamicCalendarView({ readOnly = false }: DynamicCalendarViewPro
       const data = await response.json();
 
       if (data.success) {
-        setSnackbar({ 
-          open: true, 
-          message: editingEvent ? 'Event updated!' : 'Event created!', 
-          severity: 'success' 
+        setSnackbar({
+          open: true,
+          message: editingEvent ? 'Event updated!' : 'Event created!',
+          severity: 'success'
         });
         fetchEvents();
         handleCloseDialog();
@@ -297,7 +359,12 @@ export function DynamicCalendarView({ readOnly = false }: DynamicCalendarViewPro
     }
   };
 
-  const handleDeleteEvent = async (eventId: number) => {
+  const handleDeleteEvent = async (eventId: number | string) => {
+    if (typeof eventId === 'string') {
+      setSnackbar({ open: true, message: 'Cannot delete tasks or meetings from calendar view', severity: 'warning' });
+      return;
+    }
+
     if (!window.confirm('Are you sure you want to delete this event?')) return;
 
     try {
@@ -370,6 +437,7 @@ export function DynamicCalendarView({ readOnly = false }: DynamicCalendarViewPro
         <Box
           key={day}
           onClick={() => handleDateClick(day)}
+
           sx={{
             minHeight: 100,
             p: 1,
@@ -529,7 +597,7 @@ export function DynamicCalendarView({ readOnly = false }: DynamicCalendarViewPro
                       </Typography>
                     )}
                   </Box>
-                  {canEdit && (
+                  {canEdit && typeof event.id === 'number' && (
                     <Stack direction="row" spacing={0.5}>
                       {canEditEvent(event) && (
                         <IconButton size="small" onClick={() => handleOpenDialog(event)}>
@@ -551,6 +619,7 @@ export function DynamicCalendarView({ readOnly = false }: DynamicCalendarViewPro
       </Card>
     );
   };
+
 
   if (loading) {
     return (
@@ -582,8 +651,8 @@ export function DynamicCalendarView({ readOnly = false }: DynamicCalendarViewPro
           </Box>
 
           {canEdit && (
-            <Button 
-              variant="contained" 
+            <Button
+              variant="contained"
               startIcon={<Iconify icon="mingcute:add-line" />}
               onClick={() => handleOpenDialog()}
             >

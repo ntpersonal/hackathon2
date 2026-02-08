@@ -15,7 +15,7 @@ import type { IconifyName } from './register-icons';
 
 export type IconifyProps = React.ComponentProps<typeof IconRoot> &
   Omit<IconProps, 'icon'> & {
-    icon: IconifyName;
+    icon: IconifyName | string; // Allow any icon name, not just registered ones
   };
 
 export function Iconify({ className, icon, width = 20, height, sx, ...other }: IconifyProps) {

@@ -102,13 +102,9 @@ module.exports = (sequelize, DataTypes) => {
       }
     },
     profilePicture: {
-      type: DataTypes.STRING(500),
-      allowNull: true,
-      validate: {
-        isUrl: {
-          msg: 'L\'URL de la photo de profil n\'est pas valide'
-        }
-      }
+      type: DataTypes.TEXT, // Changed from STRING(500) to TEXT to accommodate base64 images
+      allowNull: true
+      // Removed isUrl validation to allow base64 data URIs
     },
     isActive: {
       type: DataTypes.BOOLEAN,
@@ -196,7 +192,7 @@ module.exports = (sequelize, DataTypes) => {
    * @param {string} password - Le mot de passe en clair à vérifier
    * @returns {Promise<boolean>} - True si le mot de passe correspond
    */
-  User.prototype.comparePassword = async function(password) {
+  User.prototype.comparePassword = async function (password) {
     try {
       return await bcrypt.compare(password, this.password);
     } catch (error) {
@@ -208,7 +204,7 @@ module.exports = (sequelize, DataTypes) => {
    * Obtenir le nom complet de l'utilisateur
    * @returns {string} - Prénom et nom
    */
-  User.prototype.getFullName = function() {
+  User.prototype.getFullName = function () {
     return `${this.firstName} ${this.lastName}`;
   };
 
@@ -216,7 +212,7 @@ module.exports = (sequelize, DataTypes) => {
    * Vérifier si l'utilisateur est admin
    * @returns {boolean}
    */
-  User.prototype.isAdmin = function() {
+  User.prototype.isAdmin = function () {
     return this.role === 'admin';
   };
 
@@ -224,7 +220,7 @@ module.exports = (sequelize, DataTypes) => {
    * Vérifier si l'utilisateur est chef de projet
    * @returns {boolean}
    */
-  User.prototype.isProjectManager = function() {
+  User.prototype.isProjectManager = function () {
     return this.role === 'project_manager';
   };
 
@@ -232,7 +228,7 @@ module.exports = (sequelize, DataTypes) => {
    * Vérifier si l'utilisateur est consultant
    * @returns {boolean}
    */
-  User.prototype.isConsultant = function() {
+  User.prototype.isConsultant = function () {
     return this.role === 'consultant';
   };
 
@@ -240,7 +236,7 @@ module.exports = (sequelize, DataTypes) => {
    * Mettre à jour la date de dernière connexion
    * @returns {Promise<User>}
    */
-  User.prototype.updateLastLogin = async function() {
+  User.prototype.updateLastLogin = async function () {
     this.lastLogin = new Date();
     return await this.save();
   };
@@ -249,7 +245,7 @@ module.exports = (sequelize, DataTypes) => {
    * Retourner un objet JSON sécurisé (sans password)
    * @returns {Object}
    */
-  User.prototype.toSafeJSON = function() {
+  User.prototype.toSafeJSON = function () {
     const values = { ...this.get() };
     delete values.password;
     return values;
@@ -264,7 +260,7 @@ module.exports = (sequelize, DataTypes) => {
    * @param {string} email
    * @returns {Promise<User|null>}
    */
-  User.findByEmail = async function(email) {
+  User.findByEmail = async function (email) {
     return await User.scope('withPassword').findOne({
       where: { email }
     });
@@ -275,7 +271,7 @@ module.exports = (sequelize, DataTypes) => {
    * @param {string} username
    * @returns {Promise<User|null>}
    */
-  User.findByUsername = async function(username) {
+  User.findByUsername = async function (username) {
     return await User.scope('withPassword').findOne({
       where: { username }
     });
@@ -285,7 +281,7 @@ module.exports = (sequelize, DataTypes) => {
    * Obtenir tous les utilisateurs actifs
    * @returns {Promise<User[]>}
    */
-  User.getActiveUsers = async function() {
+  User.getActiveUsers = async function () {
     return await User.findAll({
       where: { isActive: true }
     });
@@ -296,7 +292,7 @@ module.exports = (sequelize, DataTypes) => {
    * @param {string} role
    * @returns {Promise<User[]>}
    */
-  User.getUsersByRole = async function(role) {
+  User.getUsersByRole = async function (role) {
     return await User.findAll({
       where: { role }
     });
@@ -306,7 +302,7 @@ module.exports = (sequelize, DataTypes) => {
    * Compter les utilisateurs par rôle
    * @returns {Promise<Object>}
    */
-  User.countByRole = async function() {
+  User.countByRole = async function () {
     const admins = await User.count({ where: { role: 'admin' } });
     const projectManagers = await User.count({ where: { role: 'project_manager' } });
     const consultants = await User.count({ where: { role: 'consultant' } });

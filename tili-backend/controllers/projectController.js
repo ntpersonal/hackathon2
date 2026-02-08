@@ -278,6 +278,23 @@ const createProject = async (req, res) => {
       });
     }
 
+    // Validation: Un seul projet actif par équipe (globalement)
+    if (status === 'active' && teamId) {
+      const existingActiveProject = await Project.findOne({
+        where: {
+          teamId,
+          status: 'active'
+        }
+      });
+
+      if (existingActiveProject) {
+        return res.status(400).json({
+          success: false,
+          message: 'Impossible de créer le projet : cette équipe a déjà un projet actif.'
+        });
+      }
+    }
+
     // Créer le projet
     const project = await Project.create({
       name,
@@ -391,6 +408,24 @@ const updateProject = async (req, res) => {
         success: false,
         message: 'Non autorisé à modifier ce projet. Seuls le lead du projet ou un admin peuvent le modifier.'
       });
+    }
+
+    // Validation: Un seul projet actif par équipe (globalement)
+    if (status === 'active' && project.status !== 'active' && project.teamId) {
+      const existingActiveProject = await Project.findOne({
+        where: {
+          teamId: project.teamId,
+          status: 'active',
+          id: { [Op.ne]: id }
+        }
+      });
+
+      if (existingActiveProject) {
+        return res.status(400).json({
+          success: false,
+          message: 'Impossible d\'activer le projet : cette équipe a déjà un projet actif.'
+        });
+      }
     }
 
     // Sauvegarder les anciennes valeurs pour le log

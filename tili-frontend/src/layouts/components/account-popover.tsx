@@ -73,6 +73,20 @@ export function AccountPopover({ data = [], sx, ...other }: AccountPopoverProps)
     }
   };
 
+  // Get settings path based on user role
+  const getSettingsPath = () => {
+    switch (user?.role) {
+      case 'admin':
+        return '/admin/settings';
+      case 'project_manager':
+        return '/chefprojet/settings';
+      case 'consultant':
+        return '/membre/settings';
+      default:
+        return '/';
+    }
+  };
+
   // Map menu items to use dynamic paths
   const menuItems = data.map((item) => {
     if (item.label === 'Profile') {
@@ -80,6 +94,9 @@ export function AccountPopover({ data = [], sx, ...other }: AccountPopoverProps)
     }
     if (item.label === 'Home') {
       return { ...item, href: getHomePath() };
+    }
+    if (item.label === 'Settings') {
+      return { ...item, href: getSettingsPath() };
     }
     return item;
   });
@@ -109,7 +126,7 @@ export function AccountPopover({ data = [], sx, ...other }: AccountPopoverProps)
   // Get user initials for avatar fallback
   const userInitials = user
     ? `${user.firstName?.charAt(0) || ''}${user.lastName?.charAt(0) || ''}`.toUpperCase() ||
-      user.username?.charAt(0).toUpperCase()
+    user.username?.charAt(0).toUpperCase()
     : 'G';
 
   return (

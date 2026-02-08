@@ -5,18 +5,17 @@ import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Alert from '@mui/material/Alert';
-import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import Snackbar from '@mui/material/Snackbar';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import IconButton from '@mui/material/IconButton';
 import CircularProgress from '@mui/material/CircularProgress';
 
 import { useAuth } from 'src/contexts';
 
 import { Iconify } from 'src/components/iconify';
+import { ProfilePictureUpload } from 'src/components/profile-picture-upload';
 
 // ----------------------------------------------------------------------
 
@@ -125,13 +124,53 @@ export function AdminProfileView() {
     setSnackbar({ ...snackbar, open: false });
   };
 
+  const handleProfilePictureUpload = async (imageUrl: string) => {
+    if (!user?.id || !token) return;
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(`${API_URL}/users/${user.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ profilePicture: imageUrl }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        const updatedUser = { ...user, profilePicture: imageUrl };
+        login(token, updatedUser);
+        setSnackbar({
+          open: true,
+          message: imageUrl ? 'Profile picture updated successfully!' : 'Profile picture removed successfully!',
+          severity: 'success'
+        });
+      } else {
+        setSnackbar({ open: true, message: data.message || 'Failed to update profile picture', severity: 'error' });
+      }
+    } catch (error) {
+      console.error('Error updating profile picture:', error);
+      setSnackbar({ open: true, message: 'An error occurred while updating profile picture', severity: 'error' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleProfilePictureError = (error: string) => {
+    setSnackbar({ open: true, message: error, severity: 'error' });
+  };
+
   const displayName = user
     ? `${user.firstName} ${user.lastName}`.trim() || user.username
     : 'Guest';
 
   const userInitials = user
     ? `${user.firstName?.charAt(0) || ''}${user.lastName?.charAt(0) || ''}`.toUpperCase() ||
-      user.username?.charAt(0).toUpperCase()
+    user.username?.charAt(0).toUpperCase()
     : 'G';
 
   return (
@@ -144,32 +183,14 @@ export function AdminProfileView() {
         {/* Profile Card */}
         <Grid size={{ xs: 12, md: 4 }}>
           <Card sx={{ p: 3, textAlign: 'center' }}>
-            <Box sx={{ position: 'relative', display: 'inline-block', mb: 2 }}>
-              <Avatar
-                src={user?.profilePicture}
-                alt={displayName}
-                sx={{
-                  width: 120,
-                  height: 120,
-                  fontSize: '2.5rem',
-                  bgcolor: 'primary.main',
-                }}
-              >
-                {userInitials}
-              </Avatar>
-              <IconButton
-                sx={{
-                  position: 'absolute',
-                  bottom: 0,
-                  right: 0,
-                  bgcolor: 'background.paper',
-                  boxShadow: 1,
-                  '&:hover': { bgcolor: 'grey.100' },
-                }}
-                size="small"
-              >
-                <Iconify icon="solar:camera-bold" width={18} />
-              </IconButton>
+            <Box sx={{ mb: 2 }}>
+              <ProfilePictureUpload
+                currentPicture={user?.profilePicture}
+                displayName={displayName}
+                userInitials={userInitials}
+                onUploadSuccess={handleProfilePictureUpload}
+                onUploadError={handleProfilePictureError}
+              />
             </Box>
 
             <Typography variant="h5" gutterBottom>

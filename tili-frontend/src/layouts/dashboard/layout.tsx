@@ -7,12 +7,12 @@ import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
 import { useTheme } from '@mui/material/styles';
 
+import { _langs  } from 'src/_mock';
 import { useAuth } from 'src/contexts';
-import { _langs } from 'src/_mock';
 
-import { VoiceControlButton } from 'src/components/voice-control';
-import { _notifications } from 'src/_mock';
 import { ReadPageButton } from 'src/components/accessibility';
+import { VoiceControlButton } from 'src/components/voice-control';
+import { NotificationPopover } from 'src/components/notifications/notification-popover';
 
 import { NavMobile, NavDesktop } from './nav';
 import { layoutClasses } from '../core/classes';
@@ -27,7 +27,6 @@ import { MenuButton } from '../components/menu-button';
 import { getNavDataByRole } from '../nav-config-dashboard';
 import { AccountPopover } from '../components/account-popover';
 import { LanguagePopover } from '../components/language-popover';
-import { NotificationPopover } from 'src/components/notifications/notification-popover';
 
 import type { MainSectionProps } from '../core/main-section';
 import type { HeaderSectionProps } from '../core/header-section';

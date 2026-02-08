@@ -1,18 +1,24 @@
-import { useState, useEffect } from 'react';
+import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
+import { useMemo, useState, useEffect } from 'react';
 
 import Box from '@mui/material/Box';
+import Tab from '@mui/material/Tab';
 import Card from '@mui/material/Card';
 import Grid from '@mui/material/Grid';
-import Chip from '@mui/material/Chip';
-import Button from '@mui/material/Button';
-import Typography from '@mui/material/Typography';
-import CircularProgress from '@mui/material/CircularProgress';
+import Tabs from '@mui/material/Tabs';
 import Alert from '@mui/material/Alert';
 import Stack from '@mui/material/Stack';
+import Button from '@mui/material/Button';
+import Avatar from '@mui/material/Avatar';
+import Divider from '@mui/material/Divider';
+import Container from '@mui/material/Container';
+import Typography from '@mui/material/Typography';
+import AvatarGroup from '@mui/material/AvatarGroup';
+import CircularProgress from '@mui/material/CircularProgress';
 
+import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';
-import dayjs from 'dayjs';
 
 // ----------------------------------------------------------------------
 
@@ -24,10 +30,13 @@ interface Meeting {
   duration: number;
   status: string;
   roomName: string;
+  location: string;
+  agenda: string;
   creator: {
     id: number;
     firstName: string;
     lastName: string;
+    avatarUrl?: string;
   };
   project?: {
     id: number;
@@ -37,6 +46,7 @@ interface Meeting {
     id: number;
     firstName: string;
     lastName: string;
+    avatarUrl?: string;
   }>;
 }
 
@@ -45,6 +55,9 @@ export function MeetingsView() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Tabs
+  const [currentTab, setCurrentTab] = useState('upcoming');
 
   useEffect(() => {
     fetchMeetings();
@@ -87,6 +100,10 @@ export function MeetingsView() {
     return meeting.creator && meeting.creator.id === currentUser.id;
   };
 
+  const handleTabChange = (event: React.SyntheticEvent, newValue: string) => {
+    setCurrentTab(newValue);
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'completed':
@@ -102,6 +119,16 @@ export function MeetingsView() {
     }
   };
 
+  const filteredMeetings = useMemo(() => {
+    if (currentTab === 'upcoming') {
+      return meetings.filter((meeting) => ['scheduled', 'in_progress'].includes(meeting.status));
+    }
+    if (currentTab === 'past') {
+      return meetings.filter((meeting) => ['completed', 'cancelled'].includes(meeting.status));
+    }
+    return meetings;
+  }, [meetings, currentTab]);
+
   if (loading) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
@@ -111,10 +138,17 @@ export function MeetingsView() {
   }
 
   return (
-    <>
-      <Typography variant="h4" sx={{ mb: 5 }}>
-        My Meetings
-      </Typography>
+    <Container maxWidth={false}>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 5 }}>
+        <Box>
+          <Typography variant="h4" gutterBottom>
+            My Meetings
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            View and join your scheduled project meetings
+          </Typography>
+        </Box>
+      </Stack>
 
       {error && (
         <Alert severity="error" sx={{ mb: 3 }}>
@@ -122,106 +156,129 @@ export function MeetingsView() {
         </Alert>
       )}
 
-      {meetings.length === 0 ? (
-        <Card sx={{ p: 5, textAlign: 'center' }}>
-          <Typography variant="h6" paragraph>
-            No meetings scheduled
+      <Tabs
+        value={currentTab}
+        onChange={handleTabChange}
+        sx={{
+          mb: 3,
+          borderBottom: 1,
+          borderColor: 'divider',
+          '& .MuiTab-root': { fontWeight: 'bold' }
+        }}
+      >
+        <Tab label="Upcoming" value="upcoming" iconPosition="start" icon={<Iconify icon="solar:calendar-date-bold" />} />
+        <Tab label="Past" value="past" iconPosition="start" icon={<Iconify icon="solar:history-bold" />} />
+        <Tab label="All Meetings" value="all" iconPosition="start" icon={<Iconify icon="solar:list-bold" />} />
+      </Tabs>
+
+      {filteredMeetings.length === 0 ? (
+        <Card sx={{ p: 10, textAlign: 'center', bgcolor: 'background.neutral' }}>
+          <Iconify icon="solar:calendar-add-broken" width={64} sx={{ mb: 2, color: 'text.disabled' }} />
+          <Typography variant="h6" paragraph color="text.secondary">
+            No meetings found
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            You don't have any upcoming meetings.
+            You don't have any {currentTab === 'all' ? '' : currentTab} meetings.
           </Typography>
         </Card>
       ) : (
         <Grid container spacing={3}>
-          {meetings.map((meeting) => (
-            <Grid key={meeting.id} size={{ xs: 12, sm: 6, md: 4 }}>
-              <Card sx={{ p: 3, height: '100%', display: 'flex', flexDirection: 'column' }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
-                  <Typography variant="h6" sx={{ flexGrow: 1, mr: 1 }}>
+          {filteredMeetings.map((meeting) => (
+            <Grid key={meeting.id} size={{ xs: 12, sm: 6, md: 4, xl: 3 }}>
+              <Card
+                sx={{
+                  height: '100%',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  transition: 'transform 0.2s',
+                  '&:hover': {
+                    transform: 'translateY(-4px)',
+                    boxShadow: (theme) => theme.shadows[10]
+                  }
+                }}
+              >
+                <Box sx={{ p: 3, display: 'flex', flexDirection: 'column', height: '100%' }}>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+                    <Label
+                      variant="soft"
+                      color={getStatusColor(meeting.status)}
+                    >
+                      {meeting.status.replace('_', ' ').toUpperCase()}
+                    </Label>
+                  </Stack>
+
+                  <Typography variant="subtitle1" noWrap sx={{ mb: 1, fontWeight: 'bold' }}>
                     {meeting.title}
                   </Typography>
-                  <Chip
-                    label={meeting.status.replace('_', ' ')}
-                    color={getStatusColor(meeting.status) as any}
-                    size="small"
-                  />
-                </Box>
 
-                {meeting.description && (
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2, flexGrow: 1 }}>
-                    {meeting.description}
-                  </Typography>
-                )}
-
-                <Stack spacing={1} sx={{ mb: 3 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary' }}>
-                    <Iconify icon="solar:calendar-bold" sx={{ mr: 1, width: 16, height: 16 }} />
-                    <Typography variant="body2">
-                      {dayjs(meeting.meetingDate).format('MMM DD, YYYY HH:mm')}
+                  <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 2, color: 'text.secondary' }}>
+                    <Iconify icon="solar:calendar-bold" width={16} />
+                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                      {dayjs(meeting.meetingDate).format('MMM DD, YYYY • HH:mm')}
                     </Typography>
-                  </Box>
+                  </Stack>
 
-                  <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary' }}>
-                    <Iconify icon="solar:clock-circle-outline" sx={{ mr: 1, width: 16, height: 16 }} />
-                    <Typography variant="body2">
-                      {meeting.duration} minutes
-                    </Typography>
-                  </Box>
+                  <Divider sx={{ borderStyle: 'dashed', mb: 2 }} />
 
-                  <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary' }}>
-                    <Iconify icon="solar:user-bold" sx={{ mr: 1, width: 16, height: 16 }} />
-                    <Typography variant="body2">
-                      Host: {meeting.creator.firstName} {meeting.creator.lastName}
-                    </Typography>
-                  </Box>
-
-                  {meeting.attendeesInfo.length > 0 && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary' }}>
-                      <Iconify icon="solar:users-group-rounded-bold" sx={{ mr: 1, width: 16, height: 16 }} />
-                      <Typography variant="body2">
-                        {meeting.attendeesInfo.length} attendees
+                  <Stack spacing={2} sx={{ mb: 3, flexGrow: 1 }}>
+                    <Stack direction="row" alignItems="center" spacing={1} sx={{ color: 'text.secondary' }}>
+                      <Iconify icon="solar:clock-circle-bold" width={16} />
+                      <Typography variant="caption">
+                        {meeting.duration} minutes
                       </Typography>
-                    </Box>
-                  )}
+                    </Stack>
 
-                  {meeting.project && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', color: 'text.secondary' }}>
-                      <Iconify icon="solar:clipboard-list-bold" sx={{ mr: 1, width: 16, height: 16 }} />
-                      <Typography variant="caption" sx={{ bgcolor: 'action.hover', px: 1, py: 0.5, borderRadius: 1 }}>
-                        {meeting.project.name}
-                      </Typography>
-                    </Box>
-                  )}
-                </Stack>
+                    {meeting.project && (
+                      <Stack direction="row" alignItems="center" spacing={1} sx={{ color: 'text.secondary' }}>
+                        <Iconify icon="solar:folder-with-files-bold" width={16} />
+                        <Typography variant="caption">
+                          {meeting.project.name}
+                        </Typography>
+                      </Stack>
+                    )}
 
-                <Box sx={{ mt: 'auto' }}>
-                  {(meeting.status === 'scheduled' || meeting.status === 'in_progress') && (
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      color={isUserHost(meeting) ? 'primary' : 'inherit'}
-                      startIcon={<Iconify icon="solar:camera-bold" />}
-                      onClick={() => handleJoinMeeting(meeting.id)}
-                    >
-                      {isUserHost(meeting) ? 'Start Meeting' : 'Join Meeting'}
-                    </Button>
-                  )}
-                  {meeting.status === 'completed' && (
-                    <Button fullWidth disabled variant="outlined" color="success">
-                      Completed
-                    </Button>
-                  )}
-                  {meeting.status === 'cancelled' && (
-                    <Button fullWidth disabled variant="outlined" color="error">
-                      Cancelled
-                    </Button>
-                  )}
+                    <Stack direction="row" alignItems="center" spacing={1} sx={{ color: 'text.secondary' }}>
+                      <Iconify icon="solar:users-group-rounded-bold" width={16} />
+                      <Box sx={{ flexGrow: 1 }}>
+                        <AvatarGroup max={4} sx={{ '& .MuiAvatar-root': { width: 24, height: 24, fontSize: 12 } }}>
+                          {meeting.attendeesInfo.map((attendee) => (
+                            <Avatar
+                              key={attendee.id}
+                              alt={`${attendee.firstName} ${attendee.lastName}`}
+                              src={attendee.avatarUrl}
+                            >
+                              {attendee.firstName.charAt(0)}
+                            </Avatar>
+                          ))}
+                        </AvatarGroup>
+                      </Box>
+                    </Stack>
+                  </Stack>
+
+                  <Box sx={{ mt: 'auto', pt: 2 }}>
+                    {(meeting.status === 'scheduled' || meeting.status === 'in_progress') ? (
+                      <Button
+                        fullWidth
+                        variant="contained"
+                        color={isUserHost(meeting) ? 'primary' : 'inherit'}
+                        startIcon={<Iconify icon={isUserHost(meeting) ? "solar:videocamera-record-bold" : "solar:login-2-bold"} />}
+                        onClick={() => handleJoinMeeting(meeting.id)}
+                        sx={{ borderRadius: 1 }}
+                      >
+                        {isUserHost(meeting) ? 'Start Meeting' : 'Join Meeting'}
+                      </Button>
+                    ) : (
+                      <Button fullWidth disabled variant="outlined" color="inherit">
+                        {meeting.status === 'completed' ? 'Ended' : 'Cancelled'}
+                      </Button>
+                    )}
+                  </Box>
                 </Box>
               </Card>
             </Grid>
           ))}
         </Grid>
       )}
-    </>
+    </Container>
   );
 }

@@ -1,23 +1,26 @@
+import dayjs from 'dayjs';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+
 import {
   Box,
-  Container,
-  Typography,
-  Button,
   Card,
-  CardContent,
-  CardActions,
   Grid,
   Chip,
   Stack,
-  CircularProgress,
   Alert,
+  Button,
   Tooltip,
+  Container,
+  Typography,
+  CardContent,
+  CardActions,
+  CircularProgress,
 } from '@mui/material';
+
 import { Iconify } from 'src/components/iconify';
+
 import { MeetingScheduleForm } from './meeting-schedule-form';
-import dayjs from 'dayjs';
 
 interface Meeting {
   id: number;
@@ -204,9 +207,9 @@ export function MeetingsListView() {
             <strong>How to join meetings:</strong>
           </Typography>
           <Typography variant="body2">
-            • If you're the <strong>host</strong> (marked with ⭐): Click "Start Meeting" and join FIRST to let others in<br />
-            • If you're an <strong>attendee</strong>: Wait for the host to join first, then click "Join Meeting"<br />
-            • If you see a prejoin screen, do NOT click "I am the host" unless you actually are
+            • If you&apos;re the <strong>host</strong> (marked with ⭐): Click &quot;Start Meeting&quot; and join FIRST to let others in<br />
+            • If you&apos;re an <strong>attendee</strong>: Wait for the host to join first, then click &quot;Join Meeting&quot;<br />
+            • If you see a prejoin screen, do NOT click &quot;I am the host&quot; unless you actually are
           </Typography>
         </Alert>
 
@@ -220,14 +223,14 @@ export function MeetingsListView() {
           <Card>
             <CardContent>
               <Typography variant="body1" color="text.secondary" align="center">
-                No meetings scheduled yet. Click "Schedule Meeting" to create one.
+                No meetings scheduled yet. Click &quot;Schedule Meeting&quot; to create one.
               </Typography>
             </CardContent>
           </Card>
         ) : (
           <Grid container spacing={3}>
             {meetings.map((meeting) => (
-              <Grid item xs={12} md={6} lg={4} key={meeting.id}>
+              <Grid size={{ xs: 12, md: 6, lg: 4 }} key={meeting.id}>
                 <Card>
                   <CardContent>
                     <Stack spacing={2}>
@@ -252,9 +255,9 @@ export function MeetingsListView() {
                           <Chip label={meeting.project.name} size="small" variant="outlined" />
                         )}
                         {isUserHost(meeting) && (
-                          <Chip 
-                            label="You're the Host" 
-                            size="small" 
+                          <Chip
+                            label="You&apos;re the Host"
+                            size="small"
                             color="warning"
                             icon={<Iconify icon="mdi:star" />}
                           />

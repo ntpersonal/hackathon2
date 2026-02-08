@@ -77,7 +77,7 @@ export function TeamProvider({ children }: { children: ReactNode }) {
 
       // For project managers, fetch their team
       if (user?.role === 'project_manager' || user?.role === 'admin') {
-        const response = await fetch(`${API_URL}/teams/my-team`, {
+        const response = await fetch(`${API_URL}/teams/my-teams`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -85,16 +85,29 @@ export function TeamProvider({ children }: { children: ReactNode }) {
 
         if (response.ok) {
           const data = await response.json();
-          if (data.success && data.data?.team) {
-            const team = data.data.team;
-            // Add default logo and plan for display
-            const formattedTeam: Team = {
+          if (data.success && data.data?.teams) {
+            const fetchedTeams = data.data.teams;
+            const formattedTeams = fetchedTeams.map((team: any, index: number) => ({
               ...team,
-              logo: `/assets/icons/workspaces/logo-1.webp`,
+              logo: `/assets/icons/workspaces/logo-${(index % 3) + 1}.webp`,
               plan: 'Pro',
-            };
-            setTeams([formattedTeam]);
-            setSelectedTeam(formattedTeam);
+            }));
+
+            setTeams(formattedTeams);
+
+            // If no team selected yet, select the first one
+            // Or if existing selection is not in the new list (handled by UI usually, but good to be safe)
+            if (formattedTeams.length > 0 && !selectedTeam) {
+              setSelectedTeam(formattedTeams[0]);
+            } else if (formattedTeams.length > 0 && selectedTeam) {
+              // Determine if we should keep the current selection
+              const stillExists = formattedTeams.find((t: Team) => t.id === selectedTeam.id);
+              if (!stillExists) {
+                setSelectedTeam(formattedTeams[0]);
+              }
+            } else if (formattedTeams.length === 0) {
+              setSelectedTeam(null);
+            }
           } else {
             setTeams([]);
             setSelectedTeam(null);

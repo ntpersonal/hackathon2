@@ -24,9 +24,9 @@ app.use(cors({
   exposedHeaders: ['Content-Range', 'X-Content-Range'],
 }));
 
-// Parser JSON
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Parser JSON with increased limit for base64 images (profile pictures)
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Servir les fichiers statiques (uploads)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
@@ -74,6 +74,7 @@ app.use('/api/notifications', require('./routes/notifications.routes'));
 app.use('/api/events', require('./routes/events.routes'));
 app.use('/api/tts', require('./routes/voicecraft.routes'));
 // app.use('/api/dashboard', require('./routes/dashboard.routes'));
+app.use('/api/logs', require('./routes/logs.routes'));
 
 // ============================================
 // GESTION DES ERREURS 404

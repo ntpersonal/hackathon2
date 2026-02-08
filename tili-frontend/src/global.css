@@ -26,6 +26,7 @@
 
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -34,6 +35,40 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Contrast mode support */
+:root {
+  --contrast-multiplier: 1;
+}
+
+[data-contrast-mode="high"] {
+  --contrast-multiplier: 1.2;
+}
+
+[data-contrast-mode="higher"] {
+  --contrast-multiplier: 1.5;
+}
+
+/* Apply contrast to text and borders */
+[data-contrast-mode="high"],
+[data-contrast-mode="higher"] {
+  /* Enhance text contrast */
+  color: rgba(0, 0, 0, calc(0.87 * var(--contrast-multiplier)));
+}
+
+[data-contrast-mode="high"] button,
+[data-contrast-mode="high"] [role="button"],
+[data-contrast-mode="higher"] button,
+[data-contrast-mode="higher"] [role="button"] {
+  /* Enhance button borders for better visibility */
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+[data-contrast-mode="higher"] {
+  /* Maximum contrast - force black text on light backgrounds */
+  filter: contrast(1.5);
 }
 
 /* Ensure minimum touch target size (44x44px) for interactive elements */
@@ -59,6 +94,7 @@ html {
   height: 100%;
   -webkit-overflow-scrolling: touch;
 }
+
 body,
 #root,
 #root__layout {
@@ -67,24 +103,33 @@ body,
   min-height: 100%;
   flex-direction: column;
 }
+
 img {
   max-width: 100%;
   vertical-align: middle;
 }
+
 ul {
   margin: 0;
   padding: 0;
   list-style-type: none;
 }
+
 input[type='number'] {
   -moz-appearance: textfield;
   appearance: none;
 }
+
 input[type='number']::-webkit-outer-spin-button {
   margin: 0;
   -webkit-appearance: none;
 }
+
 input[type='number']::-webkit-inner-spin-button {
   margin: 0;
   -webkit-appearance: none;
+}
+
+[data-react-devtools-portal] {
+  display: none !important;
 }

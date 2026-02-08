@@ -1,8 +1,10 @@
 import { useState } from 'react';
 
-import { Fab, Tooltip, CircularProgress, Menu, MenuItem, ListItemIcon, ListItemText } from '@mui/material';
-import { Iconify } from 'src/components/iconify';
+import { Fab, Menu, Tooltip, MenuItem, ListItemIcon, ListItemText, CircularProgress } from '@mui/material';
+
 import { useAuth } from 'src/contexts';
+
+import { Iconify } from 'src/components/iconify';
 
 /**
  * Floating Accessibility Button - Read Page Aloud
@@ -144,7 +146,7 @@ export function ReadPageButton() {
         },
         body: JSON.stringify({
           text: textToRead,
-          lang: lang
+          lang
         })
       });
 

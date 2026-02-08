@@ -1,16 +1,18 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+
 import {
   Box,
   Card,
+  Chip,
+  Alert,
+  Stack,
+  Button,
   Container,
   Typography,
-  Button,
   CircularProgress,
-  Alert,
-  Chip,
-  Stack,
 } from '@mui/material';
+
 import { Iconify } from 'src/components/iconify';
 import { JitsiMeet } from 'src/components/jitsi';
 

@@ -11,8 +11,7 @@ import ButtonBase from '@mui/material/ButtonBase';
 import Typography from '@mui/material/Typography';
 import MenuItem, { menuItemClasses } from '@mui/material/MenuItem';
 
-import { useTeam } from 'src/contexts';
-import { useAuth } from 'src/contexts';
+import { useTeam , useAuth } from 'src/contexts';
 
 import { Label } from 'src/components/label';
 import { Iconify } from 'src/components/iconify';

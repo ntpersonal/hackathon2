@@ -7,6 +7,7 @@ import Fab from '@mui/material/Fab';
 
 import { usePathname } from 'src/routes/hooks';
 
+import { AccessibilityProvider } from 'src/contexts';
 import { ThemeProvider } from 'src/theme/theme-provider';
 
 import { Iconify } from 'src/components/iconify';
@@ -45,10 +46,12 @@ export default function App({ children }: AppProps) {
   );
 
   return (
-    <ThemeProvider>
-      {children}
-      {githubButton()}
-    </ThemeProvider>
+    <AccessibilityProvider>
+      <ThemeProvider>
+        {children}
+        {githubButton()}
+      </ThemeProvider>
+    </AccessibilityProvider>
   );
 }
 

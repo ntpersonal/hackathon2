@@ -24,7 +24,7 @@ const getAllTasks = async (req, res) => {
     // Construire les conditions de filtrage
     const where = {};
 
-    // Filter by role: project_manager should only see tasks from their projects
+    // Filter by role: project_manager
     if (req.user.role === 'project_manager') {
       // Get projects where user is chef de projet
       const userProjects = await Project.findAll({
@@ -38,12 +38,15 @@ const getAllTasks = async (req, res) => {
       });
       const projectIds = userProjects.map(p => p.id);
 
+      const orConditions = [
+        { assignedTo: req.user.id } // Tasks assigned to them
+      ];
+
       if (projectIds.length > 0) {
-        where.projectId = { [Op.in]: projectIds };
-      } else {
-        // No projects found, return empty
-        where.id = -1;
+        orConditions.push({ projectId: { [Op.in]: projectIds } }); // Tasks in projects they manage
       }
+
+      where[Op.or] = orConditions;
     }
     // Consultants should only see their assigned tasks
     else if (req.user.role === 'consultant') {

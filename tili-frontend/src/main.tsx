@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { HelmetProvider } from 'react-helmet-async';
 import { Outlet, RouterProvider, createBrowserRouter } from 'react-router';
 
 import App from './app';
@@ -12,15 +13,17 @@ import { AuthProvider, TeamProvider, NotificationProvider } from './contexts';
 const router = createBrowserRouter([
   {
     Component: () => (
-      <AuthProvider>
-        <NotificationProvider>
-          <TeamProvider>
-            <App>
-              <Outlet />
-            </App>
-          </TeamProvider>
-        </NotificationProvider>
-      </AuthProvider>
+      <HelmetProvider>
+        <AuthProvider>
+          <NotificationProvider>
+            <TeamProvider>
+              <App>
+                <Outlet />
+              </App>
+            </TeamProvider>
+          </NotificationProvider>
+        </AuthProvider>
+      </HelmetProvider>
     ),
     errorElement: <ErrorBoundary />,
     children: routesSection,
